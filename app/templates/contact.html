@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block robots %}noindex{% endblock %}
+{% block title %}{{ t('complain_title', id=about.id) if about else (t('complain_post_title', id=post.id) if post else t('contact_title')) }} · {{ site }}{% endblock %}
+{% block content %}
+<h1>{{ t('complain_title', id=about.id) if about else (t('complain_post_title', id=post.id) if post else t('contact_title')) }}</h1>
+{% if sent %}
+<p class="ok">{{ t('contact_sent') }}</p>
+<p><a href="/">{{ t('contact_home') }}</a></p>
+{% else %}
+{% if about %}
+<p>{{ t('complain_intro') }} <a href="/a/{{ about.id }}" target="_blank">#{{ about.id }} · {{ t('kind_' ~ about.kind) }} · {{ t('sp_' ~ about.species) }}</a></p>
+{% elif post %}
+<p>{{ t('complain_post_intro') }} <a href="{{ post.url }}" target="_blank" rel="noopener noreferrer nofollow ugc">{{ t('kind_' ~ post.kind) }} · {{ t('sp_' ~ post.species) }} · {{ post.source }}</a></p>
+{% else %}
+<p>{{ t('contact_intro') }}</p>
+<p class="meta">{{ t('contact_not_here') }}</p>
+{% endif %}
+{% if error %}<p class="err" role="alert">{{ error }}</p>{% endif %}
+<form method="post" action="/kontakt" class="form">
+  <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+  {% if about %}<input type="hidden" name="report_id" value="{{ about.id }}">{% endif %}
+  {% if post %}<input type="hidden" name="post_id" value="{{ post.id }}">{% endif %}
+  <label>{{ t('contact_message') }}{% if about or post %} <small>{{ t('complain_hint') }}</small>{% endif %}
+    <textarea name="body" maxlength="2000" rows="6" required>{{ v.body }}</textarea></label>
+  <label>{{ t('contact_reply') }} <small>{{ t('contact_reply_hint') }}</small>
+    <input name="reply_to" maxlength="120" autocomplete="email" value="{{ v.reply_to }}"></label>
+  <button class="btn big found">{{ t('contact_send') }}</button>
+  <p class="meta">{{ t('contact_privacy', days=cfg.MESSAGE_DAYS) }} <a href="/privatnost">{{ t('privacy') }}</a></p>
+</form>
+{% endif %}
+{% endblock %}

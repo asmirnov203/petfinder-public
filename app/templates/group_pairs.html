@@ -1,0 +1,41 @@
+{% extends "base.html" %}{% from "group_forms.html" import tabs, whoami, contacts, show_form with context %}
+{% block robots %}noindex,nofollow{% endblock %}
+{% block title %}{{ t('grp_tab_pairs') }} · {{ t('grp_title', name=grp) }}{% endblock %}
+{% macro half(it, kind) %}<div class="ghalf"><a href="{{ it.url }}">{% if it.thumb %}<img src="{{ it.thumb }}" alt="" loading="lazy">{% else %}<span class="gnophoto">{{ t('grp_no_photo') }}</span>{% endif %}
+  <span><b>#{{ it.id }}</b> <span class="tag {{ kind }}">{{ t('kind_' ~ kind) }}</span></span></a>
+  {% if it.st %}<span class="tag gst">{{ t(it.st) }}</span>{% endif %}
+  {% if it.area %}<span class="meta">📍 {{ it.area }}</span>{% endif %}
+  {% if it.place %}<span class="meta">🏠 {{ it.place }}</span>{% endif %}
+  {% if it.keeper %}<span class="meta">🙋 {% if it.keeper_tel %}<a class="gcall" href="{{ it.keeper_tel }}">{{ it.keeper }}</a>{% else %}{{ it.keeper }}{% endif %}</span>{% endif %}</div>{% endmacro %}
+{# A lost animal and a found one that look alike: the people searching, what they were shown, "we showed it" #}
+{% macro pair(p) %}
+<li class="gbox gpair" id="{{ p.key }}">
+  <div class="gpair2">{{ half(p.lost, 'lost') }}{{ half(p.found, 'found') }}</div>
+  <p class="meta">{{ t({'high': 'sim_high', 'medium': 'sim_mid'}[p.level]) }} · {{ '%.2f'|format(p.score) }}</p>
+  {% if p.seekers %}<p class="meta">{{ t('grp_seekers_of') }}:</p>{% endif %}
+  {% for s in p.seekers %}<p class="gline"><a href="/grupa/osoba?id={{ s.id }}"><b>{{ label(s) }}</b></a> {{ contacts(s) }}</p>{% endfor %}
+  {% for w in p.shown %}<p class="meta">{{ t('grp_shown_to', name=w.seeker_name or w.seeker_phone or ('#' ~ w.seeker)) }} <span class="tag res-{{ w.result }}">{{ t('grp_res_' ~ w.result) }}</span>{% if w.note %} · {{ w.note }}{% endif %}</p>{% endfor %}
+  {{ show_form(p.key, here, p.found.id, p.lost.id, p.seekers, p.lost.url) }}
+</li>
+{% endmacro %}
+{% block content %}
+<h1>{{ t('grp_tab_pairs') }}</h1>
+<p class="lead">{{ t('grp_pairs_lead') }}</p>
+{{ whoami(here) }}
+{{ tabs('pairs', counts) }}
+<p class="meta">{{ t('grp_pairs_which') }} {{ t('grp_similar_note') }}</p>
+<h2 id="novi">{{ t('grp_pairs_new') }} ({{ total }})</h2>
+{% if not new %}<p>{{ t('grp_pairs_none') }}</p>{% endif %}
+<ul class="glist">{% for p in new %}{{ pair(p) }}{% endfor %}</ul>
+{% if pages > 1 %}
+<p class="inline gpages">
+  {% if page > 1 %}<a class="btn ghost small" href="/grupa/parovi?strana={{ page - 1 }}">{{ t('grp_newer') }}</a>{% endif %}
+  <span class="meta">{{ t('grp_page', n=page, of=pages) }}</span>
+  {% if page < pages %}<a class="btn ghost small" href="/grupa/parovi?strana={{ page + 1 }}">{{ t('grp_older') }}</a>{% endif %}
+</p>
+{% endif %}
+{% if done %}
+<h2 id="pokazani">{{ t('grp_pairs_shown') }} ({{ done|length }})</h2>
+<ul class="glist">{% for p in done %}{{ pair(p) }}{% endfor %}</ul>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,51 @@
+{% extends "base.html" %}{% from "group_forms.html" import whoami, msg with context %}
+{% block robots %}noindex,nofollow{% endblock %}
+{% block title %}{{ t('grp_team') }} · {{ t('grp_title', name=grp) }}{% endblock %}
+{% block content %}
+<p><a href="/grupa">{{ t('grp_back_short') }}</a></p>
+<h1>{{ t('grp_team') }}</h1>
+{{ whoami(here) }}
+<p class="lead">{{ t('grp_team_lead') }}</p>
+
+<section id="invite" class="gbox">
+  <h2>{{ t('grp_invite_h') }}</h2>
+  {% if new_link %}
+  <p class="ok" role="status">✓ {{ t('grp_invite_made', hours=hours) }}</p>
+  <p class="ginvite"><input readonly value="{{ new_link }}" aria-label="{{ t('grp_invite_h') }}" data-select></p>
+  <p class="meta">{{ t('grp_invite_how') }}</p>
+  {% endif %}
+  <form method="post" action="/grupa/tim/pozivnica#invite" class="form">
+    {{ msg('invite') }}
+    {% if not bot %}<p class="err">{{ t('grp_login_no_bot') }}</p>{% endif %}
+    <button class="btn">{{ t('grp_invite_btn') }}</button>
+  </form>
+  <p class="meta">{{ t('grp_invite_rules', hours=hours) }}</p>
+</section>
+
+{% if invites %}
+<section id="invites">
+  <h2>{{ t('grp_invites_open') }}</h2>
+  {{ msg('invites') }}
+  <ul class="glist">{% for i in invites %}
+    <li class="gbox"><p class="gline ginvite"><input readonly value="{{ i.link }}" aria-label="{{ t('grp_invite_h') }}" data-select></p>
+      <p class="meta">{{ t('grp_invite_by', name=i.by_name) }} · {{ t('grp_invite_until', at=i.expires_at|datetime) }}</p>
+      <form method="post" action="/grupa/tim/ponisti" class="form"><input type="hidden" name="code" value="{{ i.code }}">
+        <button class="btn danger small">{{ t('grp_invite_cancel') }}</button></form></li>
+  {% endfor %}</ul>
+</section>
+{% endif %}
+
+<section id="members">
+  <h2>{{ t('grp_members') }} ({{ members|length }})</h2>
+  {{ msg('members') }}
+  <ul class="glist">{% for m in members %}
+    <li class="gbox"><p class="gline"><b>{{ m.name }}</b>{% if m.username %} · <a href="https://t.me/{{ m.username }}">@{{ m.username }}</a>{% endif %}
+      {% if m.role == 'coord' %}<span class="tag">{{ t('grp_role_coord') }}</span>{% endif %}</p>
+      <p class="meta">{% if m.invited_by_name %}{{ t('grp_invited_by', name=m.invited_by_name) }} · {% endif %}{{ t('grp_member_since', at=m.created_at|datetime) }}{% if m.last_seen %} · {{ t('grp_last_seen', at=m.last_seen|datetime) }}{% endif %} · {{ t('grp_sessions', n=m.sessions) }}</p>
+      {% if m.role == 'member' %}<details><summary>{{ t('grp_member_remove') }}</summary>
+        <form method="post" action="/grupa/tim/ukloni" class="form"><input type="hidden" name="tg_id" value="{{ m.tg_id }}">
+          <p class="meta">{{ t('grp_member_remove_q', name=m.name) }}</p>
+          <button class="btn danger">{{ t('grp_member_remove') }}</button></form></details>{% endif %}</li>
+  {% endfor %}</ul>
+</section>
+{% endblock %}

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="{{ HTML_LANG[lang()] }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="{% block robots %}index,follow{% endblock %}">
+<title>{% block title %}{{ site }}{% endblock %}</title>
+<meta name="description" content="{{ t('home_what') }}">
+<link rel="stylesheet" href="{{ asset['style.css'] }}">
+<script type="application/json" id="pf-t">{{ js_strings(lang())|tojson }}</script>
+{% block head %}{% endblock %}
+</head>
+<body>
+<header class="top">
+  <a href="/" class="brand">🐾 {{ site }}</a>
+  <nav><a href="/browse?kind=found">{{ t('nav_found') }}</a><a href="/browse?kind=lost">{{ t('nav_lost') }}</a></nav>
+  <div class="langs" aria-label="Language">
+    {% for code in LANGS %}<a href="{{ lang_url(code) }}" class="{{ 'on' if code == lang() }}" hreflang="{{ HTML_LANG[code] }}">{{ code|upper }}</a>{% endfor %}
+  </div>
+</header>
+<main>{% block content %}{% endblock %}</main>
+<footer>
+<p>{{ t('footer_report') }}</p>
+<p class="meta">{{ t('footer_liability') }} <a href="/pravila">{{ t('more_in_rules') }}</a></p>
+<p><a href="/o-sajtu">{{ t('about_link') }}</a> · <a href="/kontakt">{{ t('contact_link') }}</a> · <a href="/privatnost">{{ t('privacy') }}</a> · <a href="/pravila">{{ t('rules') }}</a>{% if cfg.FLYERS %} · <a href="/letak">{{ t('flyer_site_link') }}</a>{% endif %}</p>
+</footer>
+<script src="{{ asset['app.js'] }}"></script>
+</body>
+</html>

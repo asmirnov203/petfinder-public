@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ t('kind_' ~ r.kind) }} · {{ t('sp_' ~ r.species) }} · {{ r.area|hide_numbers }} · {{ site }}{% endblock %}
+{% block content %}
+<article class="public">
+  <div class="photos">{% for pid in photos %}<img src="/p/{{ pid }}.jpg" alt="">{% endfor %}</div>
+  <span class="tag {{ r.kind }}">{{ t('kind_' ~ r.kind) }}</span>
+  <span class="tag">{{ t('sp_' ~ r.species) }}</span>
+  {% if r.name %}<h1>{{ r.name|hide_numbers }}</h1>{% endif %}
+  <p class="meta">📍 {{ r.area|hide_numbers }}{% if r.event_date %} · {{ r.event_date|hide_numbers }}{% endif %}{% if r.where_now %} · {{ t('now') }}: {{ where(r.where_now) }}{% endif %}</p>
+  {% if r.description %}<p>{{ r.description|hide_numbers }}</p>{% endif %}
+  {% if r.contact_public and r.contact_phone and not copied %}
+    <p class="contact">{{ t('contact') }}: {{ r.contact_name }} · <a href="tel:{{ r.contact_phone }}">{{ r.contact_phone }}</a></p>
+    <p class="warn">{{ t('public_phone_warn') }}</p>
+  {% else %}
+    <p class="meta">{{ t('contact_hidden') }}
+      <a href="/nova?kind={{ 'found' if r.kind == 'lost' else 'lost' }}">{{ t('post_yours') }}</a> {{ t('will_connect') }}</p>
+  {% endif %}
+  <p class="meta report-problem"><a href="/kontakt?o={{ r.id }}">⚠️ {{ t('complain_link') }}</a></p>
+</article>
+{% endblock %}

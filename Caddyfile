@@ -1,0 +1,28 @@
+{$DOMAIN} {
+	# Private mode: while SITE_PASSWORD_HASH is set in .env, the whole site asks for a login and password
+	# (the browser's own dialog). Empty = open to everyone. docker-compose.yml sets SITE_PRIVATE from it.
+	# Never here: the volunteer group's pages (/grupa: a Basic login of their own, which this one would swallow), the
+	# group's API (/api: its bot sends a Bearer key), the static files those pages use, and the health check.
+	@private {
+		expression `"{$SITE_PRIVATE}" == "on"`
+		not path /grupa /grupa/* /api/* /static/* /health
+	}
+	basic_auth @private {
+		{$SITE_USER} {$SITE_PASSWORD_HASH}
+	}
+	encode gzip
+	request_body {
+		max_size 50MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+	}
+	reverse_proxy app:8000
+}
+
+# www and the old address lead to the main domain with the same path: printed flyers carry QR codes
+# and sent e-mails carry personal links to the old address, so this block must stay as long as they may be used.
+# OLD_DOMAIN may be empty (then only www is redirected).
+www.{$DOMAIN} {$OLD_DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
+}

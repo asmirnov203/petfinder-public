@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Сортировочная: дополнение — {{ site }}</title>
+<link rel="stylesheet" href="{{ asset['style.css'] }}">
+<link rel="stylesheet" href="{{ asset['survey.css'] }}">
+</head>
+<body class="sv">
+{% macro q(item) %}{% set qid, kind, text, options, hint = item %}
+<div class="q" id="q-{{ qid }}">
+  <label class="qt" for="f-{{ qid }}">{{ text }}</label>
+  {% if hint %}<p class="qh">{{ hint }}</p>{% endif %}
+  {% if kind == 'short' %}<input id="f-{{ qid }}" name="{{ qid }}" value="{{ a.get(qid, '') }}" maxlength="5000">
+  {% elif kind == 'text' %}<textarea id="f-{{ qid }}" name="{{ qid }}" rows="3" maxlength="5000">{{ a.get(qid, '') }}</textarea>
+  {% else %}<div class="opts">{% for o in options %}
+    <label class="opt"><input type="{{ 'radio' if kind == 'one' else 'checkbox' }}" name="{{ qid }}" value="{{ o }}"
+      {% if (kind == 'one' and a.get(qid) == o) or (kind == 'many' and o in a.get(qid, [])) %}checked{% endif %}> {{ o }}</label>{% endfor %}
+  </div>
+  <textarea id="f-{{ qid }}" name="{{ qid }}_note" rows="1" maxlength="5000" placeholder="Комментарий или свой вариант">{{ a.get(qid ~ '_note', '') }}</textarea>
+  {% endif %}
+</div>{% endmacro %}
+
+<header class="top"><span class="brand">🐾 {{ site }}</span><span class="meta">для штаба и волонтёров</span></header>
+<main>
+<form method="post" id="sv-form" class="svform">
+
+<section class="intro">
+  <h1>Сортировочная: дополнение</h1>
+  <p>Это дополнение к основному предложению по сортировочной. Здесь то, о чём мы говорили раньше и что
+    не противоречит вашему ТЗ: ссылка, по которой хозяин отвечает «моя / не моя / не знаю», что происходит,
+    когда хозяин нашёлся, подробнее о странице штаба и несколько вопросов, которых нет в основной анкете.
+    Ответы сохраняются сами.</p>
+  <p class="notice">Основа для всего этого на сайте уже есть: сравнение животных по фото, бот, ответы «моя / не моя»
+    и уведомления в Telegram уже работают. Поэтому всё, что ниже, можно включить быстро — если вам это нужно.</p>
+  <p class="toc"><a href="#link">1. Ссылка для хозяина</a> · <a href="#found">2. Хозяин нашёлся</a> ·
+    <a href="#page">3. Страница штаба подробнее</a> · <a href="#questions">Вопросы</a></p>
+</section>
+
+{% if ok %}<p class="ok">Спасибо! Ответы отправлены. Их можно дополнять и менять по этой же ссылке.</p>{% endif %}
+
+<section id="proposal">
+  <article class="part" id="link">
+    <h3>1. Ссылка для хозяина: «моя / не моя / не знаю»</h3>
+    <p>Это <b>не платформа, где хозяин ищет сам</b>: он ничего не ищет, не регистрируется и ничего не загружает.
+      Волонтёр отправляет ему одну ссылку. На странице — только животные, которых для него отобрал штаб (система подсказывает
+      самых похожих, штаб выбирает), и у каждого три кнопки: <b>«Moj je!»</b>, <b>«Nije moj»</b>, <b>«Ne znam»</b>.</p>
+    <ul class="parts">
+      <li><b>Вместо пачки фото — одна ссылка.</b> Хозяину не нужно отвечать на сообщения от разных людей:
+        он отмечает всё сам, когда удобно.</li>
+      <li><b>Ответы записываются в карточку хозяина сами.</b> «Nije moj» — эту собаку ему больше никто не предложит.
+        «Moj je!» — сразу сообщение штабу и тому, у кого животное (см. пункт 2).</li>
+      <li><b>Ссылка постоянная.</b> Появились новые похожие — штаб добавляет их на ту же страницу, а волонтёр отправляет
+        ту же ссылку ещё раз: «pogledajte ponovo».</li>
+      <li><b>Отправляет волонтёр со своего телефона</b> — в Viber, SMS или Instagram. Бот даёт готовый текст на сербском.
+        Бесплатно, и сообщение с живого номера вызывает больше доверия, чем рассылка.</li>
+      <li>На странице нет ни контактов волонтёров, ни мест, где сейчас животные. Внизу — «Ne plaćajte nikome unapred»
+        и кнопка, чтобы хозяин мог удалить свои данные.</li>
+    </ul>
+    <div class="phone">
+      <div class="pscreen">
+        <div class="pbrand">🐾 Pronađi ljubimca</div>
+        <h4>Da li je neka od ovih životinja vaša?</h4>
+        <p class="psmall">Volonteri su pronašli životinje koje liče na vašu. Odgovorite kod svake — tako vam niko neće slati iste slike ponovo.</p>
+        <div class="pcard"><img src="/static/guide/dog-side.png" alt=""><div><b>Pas #31</b><span>nađen 12.12. · Barič</span>
+          <span class="pbtns"><span class="yes">Moj je!</span><span>Nije moj</span><span>Ne znam</span></span></div></div>
+        <div class="pcard done"><img src="/static/guide/dog-head.png" alt=""><div><b>Pas #40</b><span>nađen 13.12. · Obrenovac</span>
+          <span class="pdone">✓ Nije moj · <u>promeni</u></span></div></div>
+        <p class="psmall foot">Ne plaćajte nikome unapred. · <u>Obrišite moje podatke</u></p>
+      </div>
+    </div>
+    {{ q(head['x1']) }}
+  </article>
+
+  <article class="part" id="found">
+    <h3>2. Хозяин нашёлся — что дальше</h3>
+    <p>Хозяин нажал «Moj je!» или сказал по телефону «да, это моя». Система знает, у кого сейчас животное, поэтому сразу пишет в Telegram этому человеку
+      и штабу: номер хозяина, ссылка на объявление и подсказка перед встречей. Номер того, у кого животное, хозяину
+      не даём, пока вы сами не решите: звонит тот, кому вы поручите.</p>
+    <p><b>Проверка перед встречей — против мошенников.</b> Попросить у хозяина старые фото этого животного и примету,
+      которой нет в объявлении. Чип и ветпаспорт проверить у ветеринара. Денег «за возврат» никто не платит.</p>
+    <div class="mock tg">
+      <div class="tgh">🐾 Бот сортировочной</div>
+      <div class="msg bot">🎉 <b>Возможно, нашёлся хозяин №31</b> (у вас на передержке).<br>
+        Хозяин · объявление №214 · 060 000 0000 · говорит: sr<br>Пост: instagram.com/p/…<br><br>
+        Перед встречей: попросите старые фото и примету, которой нет в объявлении; чип — у ветеринара.<br>
+        <span class="tgbtns"><span>📞 Связались</span><span>🏠 Вернулась домой</span><span>❌ Не его</span></span></div>
+    </div>
+    <p>«Вернулась домой» — животное уходит из списка и больше никому не предлагается. «Не его» — пара отмечается
+      навсегда, как в основном предложении.</p>
+    {{ q(head['x2']) }}
+  </article>
+
+  <article class="part" id="page">
+    <h3>3. Страница штаба подробнее</h3>
+    <p>Бот удобен на ходу: переслать объявление или фото с точки, ответить на уведомление. Страница — для случаев,
+      когда нужно увидеть всё целиком, что-то найти или исправить. Открывается на телефоне и на компьютере.</p>
+    <ul class="parts">
+      <li><b>Вход без паролей.</b> Вы нажимаете в боте «Открыть страницу» — бот присылает личную ссылку. Доступ есть только
+        у людей из списка; если человек уходит, координатор отключает его одним нажатием.</li>
+      <li><b>Поиск.</b> Вводите номер телефона в любом виде (064…, +381 64…, с пробелами или без) или вставляете ссылку
+        на пост — сразу видно, знаком ли уже этот хозяин и кто его ведёт.</li>
+      <li><b>Карточка хозяина.</b> Скриншот объявления и ссылка на пост, номер телефона, кто и когда добавил.
+        Ниже — вся история: каких животных и когда ему показали, что он ответил и кто это отметил — сам хозяин по ссылке или волонтёр после звонка.
+        Отдельно — похожие животные, которых ему ещё не показывали, и кнопка «Текст для хозяина»:
+        готовое сообщение на сербском со ссылкой, чтобы отправить в Viber или SMS.</li>
+      <li><b>Отметки вручную.</b> Хозяин ответил по телефону или в Viber — волонтёр сам ставит «не его» или «его».
+        Ошибочную отметку можно отменить.</li>
+      <li><b>Список всех хозяев</b> с фильтрами: новые, ждём ответа, появились новые похожие, животное нашлось.
+        Утром видно, кому пора напомнить о себе.</li>
+      <li><b>Животное переехало</b> — меняете «у кого» в одно касание, и сообщения о возможном хозяине
+        пойдут уже новому человеку.</li>
+    </ul>
+    <div class="mock dash">
+      <div class="mbar">🔍 <span class="msearch">060 000 0000</span> <span class="mfil">Новые · Ждём ответа · Есть новые похожие · Нашлись</span></div>
+      <div class="seeker">
+        <img src="/static/guide/dog-marks.png" alt="" class="shot"><b>Хозяин · объявление №214</b> · собака · говорит: sr · Instagram ↗ · добавлен 12.12.
+        <ul class="hist">
+          <li><span>12.12.</span> отправили ссылку в Viber · на ней №31, №40, №55</li>
+          <li><span>12.12.</span> «Nije moj»: №40, №55 — ответил по ссылке</li>
+          <li><span>13.12.</span> «Moj je!»: №31 — ответил по ссылке</li>
+          <li class="new"><span>13.12.</span> №31 у Ани на передержке → Ане и штабу ушло сообщение</li>
+        </ul>
+      </div>
+    </div>
+    {{ q(head['x3']) }}
+  </article>
+</section>
+
+<section id="questions">
+  <h2>Вопросы</h2>
+  <p class="meta">Отвечайте коротко и приблизительно — этого достаточно.</p>
+  <fieldset class="sec">{% for item in ask %}{{ q(item) }}{% endfor %}</fieldset>
+</section>
+
+<div class="bar" id="end">
+  <span id="sv-status" class="meta">{% if row %}Сохранено {{ row.updated_at|hm }} · отвечено {{ n }} из {{ total }}{% else %}Ответы сохраняются сами{% endif %}</span>
+  <span class="bbtn"><button class="btn ghost" name="save" value="1">Сохранить</button>
+  <button class="btn found" name="done" value="1">Готово — отправить</button></span>
+</div>
+</form>
+</main>
+<script src="{{ asset['survey.js'] }}"></script>
+</body>
+</html>

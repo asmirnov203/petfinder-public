@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <h1>{{ t('intake_paused_title') }}</h1>
+  <p>{{ t('intake_paused') }}</p>
+  <p>{{ t('intake_paused_check') }}</p>
+  <p class="actions"><a class="btn" href="/pretraga">{{ t('search_photo') }}</a> <a class="btn ghost" href="/browse?kind=found">{{ t('see_found') }}</a></p>
+</section>
+{% endblock %}

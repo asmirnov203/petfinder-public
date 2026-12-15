@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block robots %}noindex{% endblock %}
+{% block content %}
+{% set lost = kind == 'lost' %}
+<h1>{{ t('btn_lost') if lost else t('btn_found') }}</h1>
+<p class="lead">{{ t('lead') }}</p>
+{% if error %}<p class="err" role="alert">{{ error }}</p>{% endif %}
+
+<form method="post" action="/nova" enctype="multipart/form-data" class="form" id="report-form" novalidate>
+  <input type="hidden" name="kind" value="{{ kind }}">
+  <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+  <section class="step">
+    <h2><span class="num">1</span> {{ t('q_species') }}</h2>
+    <div class="chips stack" role="radiogroup">
+      {% for k, key, icon in [('dog','sp_dog','🐕'),('cat','sp_cat','🐈'),('other','sp_other_short','🐾')] %}
+      <label class="chip"><input type="radio" name="species" value="{{ k }}" {{ 'checked' if v.species == k or (not v.species and k == 'dog') }}><span><i>{{ icon }}</i>{{ t(key) }}</span></label>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="step">
+    <h2><span class="num">2</span> {{ t('q_photos') }}</h2>
+    {# the "other" choice shows the rabbit drawings as a generic example #}
+    {% set gs = {'cat': 'cat', 'other': 'rabbit'}.get(v.species, 'dog') %}
+    <div class="guide" id="guide">
+      <div class="row good">
+        {% for k in ['side', 'head', 'marks'] %}<figure><img data-k="{{ k }}" src="/static/guide/{{ gs }}-{{ k }}.png" alt=""><figcaption>{{ t('g_' ~ k) }}</figcaption></figure>{% endfor %}
+      </div>
+      <div class="row bad">
+        {% for k in ['far', 'blur', 'many'] %}<figure><img data-k="{{ k }}" src="/static/guide/{{ gs }}-{{ k }}.png" alt=""><figcaption>{{ t('g_' ~ k) }}</figcaption></figure>{% endfor %}
+      </div>
+      <p class="meta">{{ t('g_note') }}{% if lost %}{{ t('g_note_old') }}{% endif %}.</p>
+    </div>
+    <label class="upload btn {{ kind }}">{{ t('pick_photos') }}
+      <input type="file" name="photos" id="photos" accept="image/*" multiple>
+    </label>
+    <div class="previews" id="previews"></div>
+    <p class="meta">{{ t('gps_removed') }}</p>
+  </section>
+
+  <section class="step">
+    <h2><span class="num">3</span> {{ t('q_where_lost') if lost else t('q_where_found') }}</h2>
+    <input name="area" id="area" maxlength="120" value="{{ v.area }}" placeholder="{{ t('where_ph') }}" autocomplete="off" list="places">
+    <datalist id="places">{% for p in cfg.PLACES %}<option value="{{ p }}, ">{% endfor %}</datalist>
+    {# shown instead while the person types in Cyrillic; the server stores the place in Latin #}
+    <datalist id="places-cyr">{% for p in places_cyr %}<option value="{{ p }}, ">{% endfor %}</datalist>
+    <p class="meta">{{ t('where_hint') }}</p>
+    {% if not lost %}
+    <p class="sub">{{ t('q_where_now') }}</p>
+    <div class="chips wrap">
+      {% for code in WHERE_CODES %}
+      <label class="chip"><input type="radio" name="where_now" value="{{ code }}" {{ 'checked' if v.where_now == code or (not v.where_now and loop.first) }}><span>{{ t('where_' ~ code) }}</span></label>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="step">
+    <h2><span class="num">4</span> {{ t('q_phone') }}</h2>
+    <input name="contact_phone" id="phone" maxlength="40" inputmode="tel" autocomplete="tel" value="{{ v.contact_phone }}" placeholder="06x xxx xxxx">
+    {% if lost %}
+    <p class="meta">{{ t('phone_hidden_lost') }}</p>
+    {% else %}
+    <label class="check"><input type="checkbox" name="contact_public" value="1" {{ 'checked' if v.contact_public }}> {{ t('phone_public_found') }}</label>
+    {% endif %}
+  </section>
+
+  <details class="more" {{ 'open' if v.contact_email or v.description or v.name or v.chip or v.maps_url }}>
+    <summary>{{ t('more_data') }}</summary>
+    <label>E-mail <small>{{ t('email_hint') if cfg.MAIL_ON else t('email_hint_nomail') }}</small>
+      <input type="email" name="contact_email" maxlength="120" autocomplete="email" value="{{ v.contact_email }}"></label>
+    <label>{{ t('your_name') }} <input name="contact_name" maxlength="80" autocomplete="given-name" value="{{ v.contact_name }}"></label>
+    {# pre-ticked: the language of the page (whoever reads the site in it speaks it); kept as ticked after an error #}
+    {% set picked = v.speaks if v.speaks is defined else [lang()[:2]] %}
+    <div class="speaks-pick">
+      <p class="sub">{{ t('q_speaks') }} <small>{{ t('speaks_hint') }}</small></p>
+      <div class="chips langs-pick">
+        {% for code in cfg.SPOKEN %}
+        <label class="chip"><input type="checkbox" name="speaks" value="{{ code }}" {{ 'checked' if code in picked }}><span>{{ t('spk_' ~ code) }}</span></label>
+        {% endfor %}
+      </div>
+    </div>
+    {% if lost %}<label>{{ t('pet_name') }} <input name="name" maxlength="60" value="{{ v.name }}"></label>{% endif %}
+    <label>{{ t('when_lost') if lost else t('when_found') }} <input type="date" name="event_date" value="{{ v.event_date }}"></label>
+    <label>{{ t('description') }} <small>{{ t('desc_hint') }}</small>
+      <textarea name="description" maxlength="1000" rows="3">{{ v.description }}</textarea></label>
+    {% if lost %}<p class="meta">{{ t('desc_secret') }}</p>{% endif %}
+    <label>{{ t('chip_no') }} <input name="chip" maxlength="30" inputmode="numeric" value="{{ v.chip }}"></label>
+    <label>{{ t('maps_label') }} <small>{{ t('maps_where_lost') if lost else t('maps_where_found') }}</small>
+      <input type="url" name="maps_url" maxlength="500" inputmode="url" value="{{ v.maps_url }}" placeholder="https://maps.app.goo.gl/…">
+      <small>{{ t('maps_hint') }}</small></label>
+  </details>
+
+  <label class="check consent"><input type="checkbox" name="consent" value="1" id="consent">
+    {{ t('consent') }} <a href="/privatnost" target="_blank">{{ t('privacy') }}</a> · <a href="/pravila" target="_blank">{{ t('rules') }}</a></label>
+
+  <p class="err" id="client-err" role="alert" hidden></p>
+  <button class="btn big {{ kind }}" type="submit" id="submit">{{ t('send') }}</button>
+  <p class="sending" id="sending" hidden>{{ t('sending') }}</p>
+</form>
+{% endblock %}

@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block robots %}noindex,nofollow{% endblock %}
+{% block content %}
+<h1>{{ t('moderation') }} ({{ cards|length }})</h1>
+{% if intake_paused() %}<form method="post" action="/admin/pauza" class="notice"><p>{{ t('admin_paused_state') }}</p>
+  <input type="hidden" name="on" value="0"><button class="btn">{{ t('admin_resume') }}</button></form>
+{% else %}<form method="post" action="/admin/pauza" data-confirm="{{ t('admin_pause') }}?">
+  <input type="hidden" name="on" value="1"><button class="btn ghost">{{ t('admin_pause') }}</button></form>
+{% endif %}
+{% if cfg.SURVEY_KEYS %}<p><a href="/admin/anketa">📝 {{ t('admin_surveys') }}</a></p>{% endif %}
+{% if messages %}
+<h2>✉️ {{ t('admin_messages') }} ({{ messages|length }})</h2>
+<table class="admin">
+{% for m in messages %}
+<tr>
+  <td>{{ m.created_at|date }}{% if m.lang %} · {{ m.lang|upper }}{% endif %}</td>
+  <td class="msg">{% if m.report_id %}<b>⚠️ {{ t('admin_complaint') }} <a href="#r{{ m.report_id }}">#{{ m.report_id }}</a></b><br>{% endif %}{% if m.post_id %}<b>⚠️ {{ t('admin_complaint_post') }} <a href="#p{{ m.post_id }}">#{{ m.post_id }}</a></b><br>{% endif %}{{ m.body }}</td>
+  <td>{{ m.reply_to or '—' }}</td>
+  <td><form method="post" action="/admin/poruka/{{ m.id }}/obrisi" data-confirm="{{ t('delete') }}?"><button class="btn small danger">{{ t('delete') }}</button></form></td>
+</tr>
+{% endfor %}
+</table>
+{% endif %}
+{% if public_new %}
+<p class="notice">📞 {{ t('admin_public_new', n=public_new) }} <a href="/admin?f=public#list">{{ t('admin_public_look') }}</a></p>
+{% endif %}
+{% if suspicious %}
+<h2>⚠️ {{ t('admin_same_photo') }} ({{ suspicious|length }})</h2>
+<p class="meta">{{ t('admin_same_photo_note') }}</p>
+<table class="admin">
+{% for m, lp, fp in suspicious %}
+<tr>
+  <td>{% for pid in lp %}<img src="/p/{{ pid }}.jpg" alt="">{% endfor %}<br>#{{ m.lost_id }} {{ t('kind_lost') }}{% if m.owner_answer %} · {{ m.owner_answer }}{% endif %}</td>
+  <td>{% for pid in fp %}<img src="/p/{{ pid }}.jpg" alt="">{% endfor %}<br>#{{ m.found_id }} {{ t('kind_found') }}{% if m.finder_answer %} · {{ m.finder_answer }}{% endif %}</td>
+  <td>{{ m.created_at|date }}</td>
+</tr>
+{% endfor %}
+</table>
+{% endif %}
+<h2 id="list">{{ t('admin_reports') }} ({{ cards|length }})</h2>
+<p class="filters">{% for k in filters %}<a href="/admin?f={{ k }}#list" class="{{ 'on' if k == f }}">{{ t('admin_f_' ~ k) }}</a>{% endfor %}</p>
+{% if cards %}
+<form method="post" action="/admin/obrisi" id="bulk" class="bulk" data-confirm-n="{{ t('admin_delete_confirm') }}">
+  <input type="hidden" name="f" value="{{ f }}">
+  <label><input type="checkbox" data-check-all="bulk"> {{ t('admin_select_all') }}</label>
+  <button class="btn small danger">{{ t('admin_delete_selected') }}</button>
+</form>
+{% else %}<p class="meta">{{ t('no_reports') }}</p>{% endif %}
+<table class="admin">
+<tr><th></th><th>{{ t('photo') }}</th><th>{{ t('report') }}</th><th>{{ t('contact') }}</th><th></th></tr>
+{% for r, photos in cards %}
+<tr id="r{{ r.id }}">
+  <td><input type="checkbox" name="ids" value="{{ r.id }}" form="bulk" aria-label="#{{ r.id }}"></td>
+  <td>{% for pid in photos %}<img src="/p/{{ pid }}.jpg" alt="">{% endfor %}</td>
+  <td><b>#{{ r.id }}</b> {{ t('kind_' ~ r.kind) }} · {{ t('sp_' ~ r.species) }} · {{ r.status }}{% if r.note %} · {{ r.note }}{% endif %}{% if r.lang %} · {{ r.lang|upper }}{% endif %}<br>
+      {{ r.area }} · {{ r.created_at|date }}<br><small>{{ r.description }}</small></td>
+  <td>{{ r.contact_name }}<br>{{ r.contact_phone }}{% if r.contact_public and r.kind == 'found' %} 📞 <small>{{ t('admin_f_public') }}</small>{% endif %}<br>{{ r.contact_email }}</td>
+  <td><form method="post" action="/admin/obrisi/{{ r.id }}" data-confirm="{{ t('delete') }} #{{ r.id }}?"><input type="hidden" name="f" value="{{ f }}"><button class="btn small danger">{{ t('delete') }}</button></form></td>
+</tr>
+{% endfor %}
+</table>
+
+<h2 id="pairs">🐾 {{ t('admin_pairs') }} ({{ pairs|length }})</h2>
+<p class="meta">{{ t('admin_pairs_note') }}</p>
+{% macro side(x) %}{% if x.post %}{% set p = x.post %}<b>{{ t('admin_post_n', id=p.id) }}</b> · {{ p.source }} · {{ p.created_at|date }}{% if p.area %} · {{ p.area }}{% endif %}<br>
+  <a href="{{ p.url }}" target="_blank" rel="noopener noreferrer nofollow">{{ p.url|truncate(70) }}</a>
+{% else %}{% set r = x.report %}{% for pid in x.photos[:2] %}<img src="/p/{{ pid }}.jpg" alt="">{% endfor %}<br>
+  <a href="#r{{ r.id }}"><b>#{{ r.id }}</b></a> · {{ r.area }} · {{ r.created_at|date }} · <a href="/a/{{ r.id }}" target="_blank">/a/{{ r.id }}</a>
+{% endif %}{% endmacro %}
+{% if pairs %}
+<table class="admin">
+<tr><th>{{ t('kind_lost') }}</th><th>{{ t('kind_found') }}</th><th></th></tr>
+{% for m, lost, found in pairs %}
+<tr id="pair{{ m.id }}">
+  <td>{{ side(lost) }}</td>
+  <td>{{ side(found) }}</td>
+  <td>{{ t('sp_' ~ m.species) if m.species else '' }} · <b>{{ sim(m.score, m.species or 'other') }}</b> · {{ m.created_at|date }}
+    {% if m.verdict == 'same' %}<p>✅ {{ t('admin_pair_same') }}</p>
+    <form method="post" action="/admin/para/{{ m.id }}"><button class="btn small ghost">{{ t('admin_pair_undo') }}</button></form>
+    {% else %}<form method="post" action="/admin/para/{{ m.id }}" class="row">
+      <button class="btn small" name="v" value="same">{{ t('admin_pair_same') }}</button>
+      <button class="btn small ghost" name="v" value="no">{{ t('admin_pair_no') }}</button></form>{% endif %}</td>
+</tr>
+{% endfor %}
+</table>
+{% else %}<p class="meta">{{ t('admin_no_pairs') }}</p>{% endif %}
+
+<h2 id="posts">🔗 {{ t('admin_posts') }} ({{ post_cards|length }})</h2>
+<p class="meta">{{ t('admin_posts_note', days=cfg.POST_DAYS) }}</p>
+{% if post_cards %}
+<table class="admin">
+{% for p in post_cards %}
+<tr id="p{{ p.id }}">
+  <td><b>#{{ p.id }}</b> {{ t('kind_' ~ p.kind) }} · {{ t('sp_' ~ p.species) }} · {{ p.status }}<br>
+      {{ p.source }} · {{ p.created_at|date }}{% if p.area %} · {{ p.area }}{% endif %}<br>
+      <a href="{{ p.url }}" target="_blank" rel="noopener noreferrer nofollow">{{ p.url|truncate(80) }}</a></td>
+  <td><small>{{ t('admin_post_by') }} {{ p.added_by }}</small></td>
+  <td><form method="post" action="/admin/post/{{ p.id }}/obrisi" data-confirm="{{ t('delete') }} #{{ p.id }}?"><button class="btn small danger">{{ t('delete') }}</button></form></td>
+</tr>
+{% endfor %}
+</table>
+{% else %}<p class="meta">{{ t('admin_no_posts') }}</p>{% endif %}
+
+<h2 id="log">📜 {{ t('admin_log') }}</h2>
+<p class="meta">{{ t('admin_log_note', days=cfg.ADMIN_LOG_DAYS) }}</p>
+{% if log %}
+<table class="admin">
+{% for e in log %}
+<tr><td>{{ e.at|datetime }}</td>
+  <td>{{ t('admin_log_web') if e.actor == 'web' else e.actor.removeprefix('tg:') }}</td>
+  <td>{{ t('log_' ~ e.action) }}</td>
+  <td>{{ e.target or '' }}</td></tr>
+{% endfor %}
+</table>
+{% else %}<p class="meta">{{ t('admin_log_none') }}</p>{% endif %}
+{% endblock %}

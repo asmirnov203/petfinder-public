@@ -1,0 +1,9 @@
+.env
+data/
+eval/data/
+eval/cache*/
+__pycache__/
+*.pt
+.venv/
+local/
+.venv-tools/

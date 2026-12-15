@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block robots %}noindex{% endblock %}
+{% block content %}
+<h1>{{ t('link_title') }}</h1>
+{% if sent %}
+  {% if smtp %}<p class="ok">{{ t('link_sent') }}</p>{% else %}<p class="warn">{{ t('link_no_smtp') }}</p>{% endif %}
+{% elif cfg.MAIL_ON %}
+<p>{{ t('link_intro') }}</p>
+<form method="post" class="form">
+  <input type="email" name="email" required placeholder="{{ t('your_email') }}" autocomplete="email">
+  <button class="btn big found">{{ t('send_me_link') }}</button>
+</form>
+<p class="meta">{{ t('link_no_email') }}</p>
+{% else %}
+<p>{{ t('link_tg') }}</p>
+<p>{{ t('link_same_phone') }}</p>
+<p class="meta">{{ t('link_ask_us') }} <a href="/kontakt">{{ t('contact_link') }}</a></p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends "base.html" %}{% from "group_row.html" import row with context %}
+{% from "group_forms.html" import whoami, who_field, hidden, msg, results, contacts, seeker_fields, showing, history with context %}
+{% block robots %}noindex,nofollow{% endblock %}
+{% block title %}{{ label(s) }} · {{ t('grp_title', name=grp) }}{% endblock %}
+{% block content %}
+<p><a href="/grupa/ljudi">{{ t('grp_back_people') }}</a></p>
+{{ whoami(here) }}
+<h1>{{ label(s) }}</h1>
+<p><span class="tag">{{ t('grp_person') }}</span> <span class="tag gst">{{ t('grp_ss_' ~ s.status) }}</span></p>
+<p class="gline">{{ contacts(s) }}</p>
+{% if s.note %}<p class="gdesc">{{ s.note }}</p>{% endif %}
+<p class="meta">{{ t('grp_added_by', who=s.created_by, date=s.created_at|date) }}</p>
+
+<div id="seeker">{{ msg('seeker') }}
+<details{{ ' open' if ferr('seeker') }}><summary>{{ t('grp_edit_person') }}</summary>
+  <form method="post" action="/grupa/osoba#seeker" class="form">{{ hidden('seeker', here) }}<input type="hidden" name="id" value="{{ s.id }}">
+    {{ seeker_fields('seeker', s) }}
+    {% set cur = fv('seeker', 'status', s.status) %}
+    <label>{{ t('grp_status') }} <select name="status">{% for st in statuses %}<option value="{{ st }}" {{ 'selected' if st == cur }}>{{ t('grp_ss_' ~ st) }}</option>{% endfor %}</select></label>
+    {{ who_field('seeker') }}
+    <button class="btn">{{ t('grp_save') }}</button>
+  </form>
+</details></div>
+
+<h2 id="zivotinje">{{ t('grp_looks_for') }}</h2>
+{% if not s.animals %}<p class="meta">{{ t('grp_no_animals') }}</p>{% endif %}
+<ul class="glist">{% for it in s.animals %}{% set key = 'unlink-' ~ it.id %}
+{% call row(it) %}<div class="gmore" id="{{ key }}">{{ msg(key) }}
+  <form method="post" action="/grupa/veza/ukloni#{{ key }}" class="form">{{ hidden(key, here) }}<input type="hidden" name="seeker" value="{{ s.id }}"><input type="hidden" name="animal" value="{{ it.id }}">
+    {{ who_field(key) }}
+    <button class="btn danger small">{{ t('grp_unlink') }}</button>
+  </form></div>
+{% endcall %}{% endfor %}</ul>
+<form method="post" action="/grupa/veza#link" class="form gbox" id="link">{{ hidden('link', here) }}<input type="hidden" name="seeker" value="{{ s.id }}">
+  {{ msg('link') }}
+  <label>{{ t('grp_link_by_id') }} <small>{{ t('grp_link_by_id_hint') }}</small> <input name="animal" maxlength="64" autocomplete="off" value="{{ fv('link', 'animal') }}"></label>
+  {{ who_field('link') }}
+  <button class="btn">{{ t('grp_link_btn') }}</button>
+</form>
+
+<h2 id="pokazano">{{ t('grp_shown_seeker') }}</h2>
+{% if not showings %}<p class="meta">{{ t('grp_shown_none') }}</p>{% endif %}
+<ul class="glist">{% for w in showings %}{{ showing(w, here, 'seeker') }}{% endfor %}</ul>
+<form method="post" action="/grupa/pokaz#show" class="form gbox" id="show">{{ hidden('show', here) }}<input type="hidden" name="seeker" value="{{ s.id }}">
+  {{ msg('show') }}
+  <p><b>{{ t('grp_show_new') }}</b></p>
+  <label>{{ t('grp_found_id') }} <small>{{ t('grp_found_id_hint') }}</small> <input name="found" maxlength="64" autocomplete="off" value="{{ fv('show', 'found') }}"></label>
+  {{ results('show') }}
+  <label>{{ t('grp_f_note') }} <textarea name="note" maxlength="1000" rows="2">{{ fv('show', 'note') }}</textarea></label>
+  {{ who_field('show') }}
+  <button class="btn">{{ t('grp_save') }}</button>
+</form>
+
+{{ history(hist) }}
+{% endblock %}

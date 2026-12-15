@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+<article class="text">
+{% if lang() != 'sr' %}<p class="notice">{{ 'This is a translation. The Serbian version is the binding one.' if lang() == 'en' else 'Это перевод. Юридически обязательной является сербская версия.' }}</p>{% endif %}
+{% include "legal/rules_" ~ lang() ~ ".html" %}
+</article>
+{% endblock %}

@@ -1,0 +1,12 @@
+#!/bin/sh
+# Security checks before every commit (check.sh). Enabled once per clone: git config core.hooksPath hooks
+# Quiet on success: every printed line lands in an AI session's context.
+# Do not skip it with --no-verify unless Andrey asks.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+out=$(git diff --cached --name-only --diff-filter=ACMR | xargs ./check.sh --staged 2>&1); st=$?
+if [ $st -ne 0 ]; then
+  printf '%s\n' "$out"
+  echo "pre-commit: security checks FAILED - commit blocked (see docs/features/checks.md)"
+  exit 1
+fi
+echo "pre-commit: security checks passed"

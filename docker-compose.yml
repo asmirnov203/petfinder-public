@@ -1,0 +1,67 @@
+services:
+  app:
+    build:
+      context: .
+      args:
+        EMBEDDER: ${EMBEDDER:-dinov3}
+        # uid that owns ./data on the host (deploy.sh fills it in .env)
+        APP_UID: ${APP_UID:-1000}
+      # HF_TOKEN from .env reaches only the model-download build step, never the image
+      secrets:
+        - hf_token
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+      # Dates on the pages, in the flyers and in the bot: Serbian time, not UTC
+      TZ: ${TZ:-Europe/Belgrade}
+      # Not needed at runtime (weights are in the image): keep it out of the container
+      HF_TOKEN: ""
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+    # Limits: a burst of big photos must not take the whole server's memory (Caddy and SSH live there too; idle the
+    # app takes ~0.4 GB of 8), and a break-in through a photo decoder gets no extra rights inside the container.
+    mem_limit: 4g
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 60s
+      timeout: 10s
+      start_period: 120s
+
+  caddy:
+    # Exact version: a new Caddy only on purpose (edit here); --fresh still pulls security rebuilds of this tag
+    image: caddy:2.11.9
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN}
+      OLD_DOMAIN: ${OLD_DOMAIN:-}
+      # Private mode (see Caddyfile): on while SITE_PASSWORD_HASH is set. Caddy refuses an empty hash even when
+      # the password check is off, so the default is the hash of a random, discarded password.
+      SITE_PRIVATE: ${SITE_PASSWORD_HASH:+on}
+      SITE_USER: ${SITE_USER:-pregled}
+      SITE_PASSWORD_HASH: ${SITE_PASSWORD_HASH:-JDJhJDE0JE9ZUm9RNEdybkNFcDVOQXFITkNhVWVCRVM2Q3l0QVZkYWROR0lvNVFJRjB2V3RjREcvVmkyCg==}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+    restart: unless-stopped
+    mem_limit: 512m
+    security_opt:
+      - no-new-privileges:true
+
+secrets:
+  hf_token:
+    environment: HF_TOKEN
+
+volumes:
+  caddy_data:
+  caddy_config:

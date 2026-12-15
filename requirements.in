@@ -1,0 +1,19 @@
+# What we want (loose). The image installs requirements.txt: the full pinned set generated from this file
+# by deploy/pin-versions.sh (torch and torchvision are pinned in the Dockerfile). Edit this file, then run it.
+fastapi==0.*
+uvicorn[standard]
+python-multipart
+jinja2
+numpy
+pillow
+pillow-heif
+requests
+ultralytics
+timm
+transformers
+open_clip_torch
+segno
+# torch from the PyTorch index brings its own older copies of these, and pip does not upgrade them afterwards:
+# minimum versions without known advisories (pip-audit, 13.12.2026)
+filelock>=4.3.0
+setuptools>=84.1.0

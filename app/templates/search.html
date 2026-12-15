@@ -1,0 +1,24 @@
+{% extends "base.html" %}{% from "_card.html" import card with context %}{% from "_post.html" import post_card with context %}
+{% block robots %}noindex{% endblock %}
+{% block content %}
+<h1>{{ t('search_title') }}</h1>
+<p>{{ t('search_note') }}</p>
+{% if error %}<p class="err">{{ error }}</p>{% endif %}
+<form method="post" enctype="multipart/form-data" class="form">
+  <label>{{ t('photo') }} <input type="file" name="photos" accept="image/*" required></label>
+  <label>{{ t('species') }} <select name="species">{% for k in ['dog', 'cat', 'other'] %}<option value="{{ k }}">{{ t('sp_' ~ k) }}</option>{% endfor %}</select></label>
+  <label>{{ t('search_among') }} <select name="kind"><option value="found">{{ t('among_found') }}</option><option value="lost">{{ t('among_lost') }}</option></select></label>
+  <button class="btn found">{{ t('search_btn') }}</button>
+</form>
+{% if results is not none %}
+<h2>{{ t('results') }}</h2>
+{% if elsewhere %}<h3>{{ t('search_site_title') }}</h3>{% endif %}
+{% if not results %}<p>{{ t('no_similar') }} <a href="/nova">{{ t('post_report') }}</a> {{ t('notify_later') }}</p>{% endif %}
+<div class="grid">{% for r, photos, s in results %}{{ card(r, photos, extra='<p class="meta">' ~ sim(s, r.species) ~ '</p>') }}{% endfor %}</div>
+{% if elsewhere %}
+<h3>{{ t('posts_title') }}</h3>
+<p class="meta">{{ t('posts_note') }}</p>
+<div class="grid">{% for p, s in elsewhere %}{{ post_card(p, s) }}{% endfor %}</div>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,34 @@
+{% extends "base.html" %}{% from "group_forms.html" import tabs, whoami, msg with context %}
+{% block robots %}noindex,nofollow{% endblock %}
+{% block title %}{{ t('grp_tab_seekers') }} · {{ t('grp_title', name=grp) }}{% endblock %}
+{% block content %}
+<h1>{{ t('grp_title', name=grp) }}</h1>
+{{ whoami(here) }}
+{% if bad %}<p class="err" role="alert">{{ bad.error }}</p>{% endif %}
+{{ tabs('seekers', counts) }}
+<p><a class="btn" href="/grupa/osoba/nova">+ {{ t('grp_add_person') }}</a></p>
+<form method="get" action="/grupa/ljudi" class="form gsearch">{% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+  <label>{{ t('grp_find_label') }} <input name="q" type="search" maxlength="80" value="{{ q }}"></label>
+  <button class="btn ghost">{{ t('grp_find') }}</button>
+</form>
+<p class="filters">
+  <a href="/grupa/ljudi{{ '?q=' ~ q|urlencode if q }}" class="{{ 'on' if not status }}">{{ t('grp_all') }}</a>
+  {% for s in statuses %}<a href="/grupa/ljudi?status={{ s }}{{ '&q=' ~ q|urlencode if q }}" class="{{ 'on' if status == s }}">{{ t('grp_ss_' ~ s) }}</a>{% endfor %}
+</p>
+{% if not items %}<p>{{ t('grp_find_none') if q else t('grp_no_people') }}</p>{% endif %}
+<ul class="glist">{% for s in items %}
+  <li><a class="grow gperson" href="/grupa/osoba?id={{ s.id }}"><span class="gtext">
+    <span><b>{{ label(s) }}</b> <span class="tag gst">{{ t('grp_ss_' ~ s.status) }}</span></span>
+    {% if s.phone and s.name %}<span class="meta">📞 {{ s.phone }}</span>{% endif %}
+    {% if s.telegram and (s.name or s.phone) %}<span class="meta">✈ {{ s.telegram }}</span>{% endif %}
+    <span class="meta">{{ t('grp_looks_for') }}: {% if s.animals %}#{{ s.animals|join(', #') }}{% else %}—{% endif %}</span>
+  </span></a></li>
+{% endfor %}</ul>
+{% if pages > 1 %}
+<p class="inline gpages">
+  {% if page > 1 %}<a class="btn ghost small" href="/grupa/ljudi?status={{ status }}&strana={{ page - 1 }}">{{ t('grp_newer') }}</a>{% endif %}
+  <span class="meta">{{ t('grp_page', n=page, of=pages) }}</span>
+  {% if page < pages %}<a class="btn ghost small" href="/grupa/ljudi?status={{ status }}&strana={{ page + 1 }}">{{ t('grp_older') }}</a>{% endif %}
+</p>
+{% endif %}
+{% endblock %}

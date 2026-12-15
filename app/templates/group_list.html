@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% from "group_row.html" import row with context %}{% from "group_forms.html" import tabs, whoami with context %}
+{% block robots %}noindex,nofollow{% endblock %}
+{% block title %}{{ t('grp_title', name=grp) }} · {{ site }}{% endblock %}
+{% block content %}
+<h1>{{ t('grp_title', name=grp) }}</h1>
+<p class="lead">{{ t('grp_lead') }}</p>
+{{ whoami(here) }}
+{% if bad %}<p class="err" role="alert">{{ bad.error }}</p>{% endif %}
+{{ tabs(kind, counts) }}
+{% if not items %}<p>{{ t('grp_none') }}</p>{% endif %}
+<ul class="glist">{% for it in items %}{{ row(it, note=t('grp_added', date=it.day)) }}{% endfor %}</ul>
+{% if pages > 1 %}
+<p class="inline gpages">
+  {% if page > 1 %}<a class="btn ghost small" href="/grupa?kind={{ kind }}&strana={{ page - 1 }}">{{ t('grp_newer') }}</a>{% endif %}
+  <span class="meta">{{ t('grp_page', n=page, of=pages) }}</span>
+  {% if page < pages %}<a class="btn ghost small" href="/grupa?kind={{ kind }}&strana={{ page + 1 }}">{{ t('grp_older') }}</a>{% endif %}
+</p>
+{% endif %}
+{% endblock %}

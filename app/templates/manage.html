@@ -1,0 +1,144 @@
+{% extends "base.html" %}{% from "_post.html" import post_card with context %}
+{% block robots %}noindex,nofollow{% endblock %}
+{% block title %}{{ t('your_report_title') }} · {{ site }}{% endblock %}
+{% block head %}{% if me.status == 'processing' %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
+{% block content %}
+{% set lost = me.kind == 'lost' %}
+{% if error %}<p class="err" role="alert">{{ error }}</p>{% endif %}
+{% if nova %}
+<div class="success">
+  <p class="headline">{{ t('sent_ok') }}</p>
+  <p>{{ t('your_page')|safe }}</p>
+  <button type="button" class="btn big found" data-title="{{ t('my_report') }} — {{ site }}" data-share>{{ t('send_self') }}</button>
+  <p class="meta">{{ t('send_self_hint') }}{% if me.contact_email and cfg.MAIL_ON %}{{ t('and_sent_to') }} {{ me.contact_email }}{% endif %}. {{ t('dont_share') }}</p>
+</div>
+{% endif %}
+
+{% if tg_link %}
+<section class="tg">
+  <a class="btn big tg" href="{{ tg_link }}" target="_blank" rel="noopener noreferrer">{{ t('tg_btn') }}</a>
+  <p class="meta">{{ t('tg_hint') }}</p>
+  {% if me.contact_email and cfg.MAIL_ON %}<p class="meta">{{ t('mail_limit_tg') }}</p>{% endif %}
+</section>
+{% elif me.tg_chat_id %}
+<p class="meta">{{ t('tg_on') }}</p>
+{% elif me.contact_email and cfg.MAIL_ON and me.status != 'resolved' %}
+<p class="meta">{{ t('mail_limit_page') }}</p>
+{% endif %}
+
+<section class="mine">
+  {% for pid in photos %}<img src="/p/{{ pid }}.jpg" alt="">{% endfor %}
+  <div>
+    <span class="tag {{ me.kind }}">{{ t('kind_' ~ me.kind) }}</span>
+    <span class="tag">{{ t('sp_' ~ me.species) }}</span>
+    <p class="meta">📍 {{ me.area }}{% if me.maps_url %} · <a href="{{ me.maps_url }}" target="_blank" rel="noopener noreferrer nofollow">{{ t('map_yours') }}</a> {{ t('map_yours_note') }}{% endif %} · {{ me.created_at|date }}{% if me.status == 'resolved' %} · <b>{{ t('resolved') }}</b>{% endif %}</p>
+    {% if me.speaks %}<p class="meta">🗣 {{ t('you_speak') }}: {{ speaks(me.speaks) }}</p>{% endif %}
+    {% if me.note == 'no_animal' %}<p class="warn">{{ t('no_animal') }}</p>{% endif %}
+  </div>
+</section>
+
+{% set ask_more = me.status == 'open' and photos|length < max_photos and (photos|length == 1 or closer or me.note == 'no_animal') %}
+{% if ask_more %}
+<section class="tip addmore" id="more-photos">
+  <p><b>{{ t('closer') if closer else t('one_photo') }}</b></p>
+  <form method="post" action="/r/{{ token }}/fotografije" enctype="multipart/form-data" class="addphoto">
+    <label class="upload btn {{ me.kind }}">{{ t('add_photos_btn') }}
+      <input type="file" name="photos" accept="image/*" multiple required data-autosubmit></label>
+    <p class="meta">{{ t('one_photo_hint', n=max_photos - photos|length) }}</p>
+    <p class="sending" hidden>{{ t('sending') }}</p>
+  </form>
+</section>
+{% endif %}
+
+{% if me.status == 'processing' %}
+<p class="wait">{{ t('processing') }}</p>
+{% else %}
+<h2>{{ t('maybe_yours') if lost else t('maybe_someones') }}{% if views %} ({{ views|length }}){% endif %}</h2>
+{% if views %}<p class="meta">{{ t('compare_hint_' ~ me.species) }}</p>{% endif %}
+{% if not views %}
+<p class="calm">{{ t('none_yet_lost') if lost else t('none_yet_found') }} {{ t('auto_check') }}{% if (me.contact_email and cfg.MAIL_ON) or me.tg_chat_id %} {{ t('and_email') }}{% else %} {{ t('come_back') }}{% endif %}</p>
+{% endif %}
+{% for v in views %}{% set m = v.m %}{% set o = v.o %}
+{% set mine = m.owner_answer if lost else m.finder_answer %}
+{% set theirs = m.finder_answer if lost else m.owner_answer %}
+<article class="match{{ ' dim' if mine == 'no' }}" id="m{{ m.id }}">
+  {% set my_pid = v.mine or photos[0] %}
+  <div class="pair">
+    <figure><a href="/p/{{ my_pid }}.jpg" target="_blank"><img src="/p/{{ my_pid }}.jpg?crop=1" alt=""></a><figcaption>{{ t('cap_yours') if lost else t('cap_you_found') }}</figcaption></figure>
+    <figure><a href="/p/{{ v.photos[0] }}.jpg" target="_blank"><img src="/p/{{ v.photos[0] }}.jpg?crop=1" alt=""></a><figcaption>{{ t('kind_found') if lost else t('kind_lost') }}</figcaption></figure>
+  </div>
+  {% if v.photos|length > 1 %}<div class="thumbs">{% for pid in v.photos[1:] %}<a href="/p/{{ pid }}.jpg" target="_blank"><img src="/p/{{ pid }}.jpg" alt=""></a>{% endfor %}</div>{% endif %}
+  {% if m.same_photo %}<p class="warn">⚠️ <b>{{ t('same_photo_title') }}</b> {{ t('same_photo_lost') if lost else t('same_photo_found') }} {{ t('same_photo_no_contact') }}</p>
+  {% else %}<p><b>{{ sim(m.score, me.species) }}</b>{% if m.ai_verdict %} · {{ t('ai_' ~ m.ai_verdict) }}{% endif %}</p>
+  {% if m.score >= cfg.CHIP_SCORE %}<p class="meta">{{ t('chip_check') }}</p>{% endif %}{% endif %}
+  {% if m.ai_note %}<p class="meta">{{ ai_note(m.ai_note) }}</p>{% endif %}
+  <p class="meta">📍 {{ o.area if v.show_chip else o.area|hide_numbers }}{% if o.event_date %} · {{ o.event_date if v.show_chip else o.event_date|hide_numbers }}{% endif %}{% if o.where_now %} · {{ t('now') }}: {{ where(o.where_now) }}{% endif %}</p>
+  {% if o.speaks %}<p class="meta">🗣 {{ t('speaks') }}: {{ speaks(o.speaks) }}</p>{% endif %}
+  {% if o.maps_url and v.show_map %}<a class="btn ghost" href="{{ o.maps_url }}" target="_blank" rel="noopener noreferrer nofollow">{{ t('maps_btn') }}</a>{% endif %}
+  {% if o.description %}<p>{{ o.description if v.show_chip else o.description|hide_numbers }}</p>{% endif %}
+  {% if o.chip and v.show_chip %}<p class="meta">{{ t('chip') }}: {{ o.chip }}</p>{% endif %}
+
+  {% if v.show_contact %}
+    <div class="contact">
+      {% if o.contact_phone %}<a class="btn big found" href="tel:{{ o.contact_phone }}">{{ t('call') }} {{ o.contact_name or '' }} {{ o.contact_phone }}</a>{% endif %}
+      {% if o.contact_email %}<p>✉️ {{ o.contact_email }}</p>{% endif %}
+      {% if not v.show_chip %}<p class="warn">{{ t('public_phone_warn') }}</p>{% endif %}{# number opened by the finder, not by both sides #}
+      <p class="meta">{{ t('before_meet') if lost else t('before_meet_found') }}</p>
+    </div>
+  {% elif mine == 'yes' %}
+    <p class="calm">{{ t('confirmed_wait') }}{% if (me.contact_email and cfg.MAIL_ON) or me.tg_chat_id %} {{ t('and_email_short') }}{% endif %}.</p>
+  {% elif mine == 'no' %}
+    <p class="meta">{{ t('marked_no_lost') if lost else t('marked_no_found') }}</p>
+  {% endif %}
+  <p class="meta report-problem"><a href="/kontakt?o={{ o.id }}">⚠️ {{ t('complain_link') }}</a></p>
+  {% if theirs == 'yes' and mine != 'yes' %}<p class="ok">{{ t('theirs_yes_lost') if lost else t('theirs_yes_found') }}</p>{% endif %}
+
+  {% if me.status == 'open' and mine != 'yes' %}
+  <form method="post" action="/r/{{ token }}/odgovor" class="answer">
+    <input type="hidden" name="match_id" value="{{ m.id }}">
+    <button name="value" value="yes" class="btn {{ me.kind }}">{{ t('yes_lost') if lost else t('yes_found') }}</button>
+    {% if mine != 'no' %}<button name="value" value="no" class="btn ghost">{{ t('no') }}</button>{% endif %}
+  </form>
+  <p class="meta">{{ t('yes_explain_lost') if lost else t('yes_explain_found') }}</p>
+  {% endif %}
+</article>
+{% endfor %}
+{% if elsewhere %}
+<h2 id="elsewhere">{{ t('posts_title') }} ({{ elsewhere|length }})</h2>
+<p class="meta">{{ t('posts_note') }}</p>
+<div class="grid">{% for p, s in elsewhere %}{{ post_card(p, s) }}{% endfor %}</div>
+{% endif %}
+{% endif %}
+
+{% if me.status == 'open' %}
+<section class="actions-list">
+  {% if photos|length < max_photos and not ask_more %}
+  <details class="more">
+    <summary>{{ t('add_more', n=photos|length, max=max_photos) }}</summary>
+    <form method="post" action="/r/{{ token }}/fotografije" enctype="multipart/form-data" class="addphoto">
+      <p class="meta">{{ t('add_more_hint') }}</p>
+      <input type="file" name="photos" accept="image/*" multiple required>
+      <button class="btn {{ me.kind }}">{{ t('add') }}</button>
+      <p class="sending" hidden>{{ t('sending') }}</p>
+    </form>
+  </details>
+  {% endif %}
+  <button type="button" class="btn ghost" data-url="/a/{{ me.id }}" data-title="{{ t('kind_' ~ me.kind) }} · {{ t('sp_' ~ me.species) }} — {{ me.area }}" data-share>{{ t('share_report') }}</button>
+  <p class="meta">{{ t('share_note') }}</p>
+  {% if cfg.FLYERS %}
+  <a class="btn ghost" href="/r/{{ token }}/letak">{{ t('flyer_btn') }}</a>
+  <p class="meta">{{ t('flyer_btn_note') }}</p>
+  {% endif %}
+  <form method="post" action="/r/{{ token }}/reseno"><button class="btn ghost">{{ t('back_home_lost') if lost else t('back_home_found') }}</button></form>
+</section>
+{% endif %}
+
+<details class="more danger-zone">
+  <summary>{{ t('delete_report') }}</summary>
+  <form method="post" action="/r/{{ token }}/obrisi" data-confirm="{{ t('delete_confirm') }}" data-forget="{{ token }}">
+    <button class="btn danger">{{ t('delete_btn') }}</button></form>
+  <p class="meta">{{ t('auto_delete', r=cfg.RESOLVED_REPORT_DAYS, o=cfg.OPEN_REPORT_DAYS) }}</p>
+</details>
+
+<div id="pf-remember" hidden data-token="{{ token }}" data-kind="{{ me.kind }}" data-area="{{ me.area }}"></div>
+{% endblock %}

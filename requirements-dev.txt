@@ -1,0 +1,4 @@
+# Development tools only: check.sh installs them into .venv-tools. Never in the image.
+bandit==1.9.4
+detect-secrets==1.5.0
+pip-audit==2.10.1

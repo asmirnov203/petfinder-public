@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% from "group_forms.html" import whoami, who_field, hidden, msg, seeker_fields, dups, save_btn with context %}
+{% block robots %}noindex,nofollow{% endblock %}
+{% block title %}{{ t('grp_add_person') }} · {{ t('grp_title', name=grp) }}{% endblock %}
+{% block content %}
+<p><a href="/grupa/ljudi">{{ t('grp_back_people') }}</a></p>
+{{ whoami(here) }}
+<h1>{{ t('grp_add_person') }}</h1>
+<div id="new">{{ msg('new') }}{{ dups('new', here) }}
+<form method="post" action="/grupa/osoba/nova#new" class="form">{{ hidden('new', here) }}
+  <p class="meta">{{ t('grp_seeker_min') }} {{ t('grp_seeker_then') }}</p>
+  {{ seeker_fields('new', {}) }}
+  {{ who_field('new') }}
+  {{ save_btn('new') }}
+</form></div>
+{% endblock %}

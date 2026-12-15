@@ -1,0 +1,117 @@
+{# Shared parts of the /grupa pages and forms (group_web.py). Import "with context": they use me, fv, ferr, saved. #}
+{% macro tabs(on, counts) %}
+<p class="filters gtabs">
+  <a href="/grupa?kind=lost" class="{{ 'on' if on == 'lost' }}">{{ t('grp_tab_lost') }} ({{ counts.get('lost', 0) }})</a>
+  <a href="/grupa?kind=found" class="{{ 'on' if on == 'found' }}">{{ t('grp_tab_found') }} ({{ counts.get('found', 0) }})</a>
+  <a href="/grupa/ljudi" class="{{ 'on' if on == 'seekers' }}">{{ t('grp_tab_seekers') }} ({{ counts.get('seekers', 0) }})</a>
+  <a href="/grupa/parovi" class="{{ 'on' if on == 'pairs' }}">{{ t('grp_tab_pairs') }}</a>
+</p>
+{% endmacro %}
+
+{# "You: Name · change" (logged in with Telegram: the name is theirs, "Team" for coordinators, "Log out") #}
+{% macro whoami(here) %}
+<div class="meta gme">{% if member %}{{ t('grp_you', name=me) }}{% if coord %} · <a href="/grupa/tim">👥 {{ t('grp_team') }}</a>{% endif %}{% elif me %}{{ t('grp_you', name=me) }} · <a href="/grupa/ime?nazad={{ here|urlencode }}">{{ t('grp_change') }}</a>{% else %}{{ t('grp_no_name') }}{% endif %} · <a href="/grupa/pomoc">📖 {{ t('grp_help') }}</a>
+<form method="post" action="/grupa/odjava" class="glogout"><button class="linkbtn">{{ t('grp_logout') }}</button></form></div>
+{% endmacro %}
+
+{# The volunteer's name: asked only until it is kept in the browser #}
+{% macro who_field(key) %}{% if not me %}
+<label>{{ t('grp_your_name') }} <small>{{ t('grp_your_name_hint') }}</small>
+  <input name="who" maxlength="40" autocomplete="name" value="{{ fv(key, 'who') }}"></label>
+{% endif %}{% endmacro %}
+
+{% macro hidden(key, back) %}<input type="hidden" name="kljuc" value="{{ key }}"><input type="hidden" name="nazad" value="{{ back }}">{% endmacro %}
+
+{# The form's error, or "Saved" right after it was saved #}
+{% macro msg(key) %}{% if ferr(key) %}<p class="err" role="alert">{{ ferr(key) }}</p>{% elif saved == key %}<p class="ok" role="status">✓ {{ t('grp_saved') }}</p>{% endif %}{% endmacro %}
+
+{% macro results(key, cur='') %}{% set v = fv(key, 'result', cur) %}
+<fieldset class="gres"><legend>{{ t('grp_result') }}</legend>
+{% for r in ('no', 'maybe', 'yes') %}<label class="check"><input type="radio" name="result" value="{{ r }}" {{ 'checked' if v == r }}> {{ t('grp_res_' ~ r) }}</label>{% endfor %}
+</fieldset>
+{% endmacro %}
+
+{# After "this phone is already there" (a new person): who has it, to open, and from a lost animal's card to link.
+   Outside the new person's form (forms do not nest); that form then has save_btn's "add anyway". #}
+{% macro dups(key, here, animal=None) %}{% if bad and bad.form == key and bad.dups %}
+<ul class="glist">{% for s in bad.dups %}
+  <li class="gbox"><a href="/grupa/osoba?id={{ s.id }}"><b>{{ label(s) }}</b></a>{% if s.phone and s.name %} · {{ s.phone }}{% endif %} <span class="tag gst">{{ t('grp_ss_' ~ s.status) }}</span>
+  {% if s.animals %}<span class="meta">#{{ s.animals|join(', #') }}</span>{% endif %}
+  {% if animal and animal not in s.animals %}<form method="post" action="/grupa/veza#link" class="form">{{ hidden('link', here) }}<input type="hidden" name="seeker" value="{{ s.id }}"><input type="hidden" name="animal" value="{{ animal }}">
+    {{ who_field('link') }}
+    <button class="btn small">{{ t('grp_link_btn') }}</button>
+  </form>{% endif %}</li>
+{% endfor %}</ul>
+{% endif %}{% endmacro %}
+
+{# The new person's button: "Save", or after the warning "Add a new person anyway" #}
+{% macro save_btn(key) %}{% if bad and bad.form == key and bad.dups %}<input type="hidden" name="dupl" value="1">
+<button class="btn ghost">{{ t('grp_dup_anyway') }}</button>{% else %}<button class="btn">{{ t('grp_save') }}</button>{% endif %}{% endmacro %}
+
+{# A seeker's contacts: the phone to call, the Telegram nick to open (a link only if it looks like a nick) #}
+{% macro contacts(s) %}
+{% if s.phone %}{% if tel(s.phone) %}<a class="gcall" href="{{ tel(s.phone) }}">📞 {{ s.phone }}</a>{% else %}📞 {{ s.phone }}{% endif %}{% endif %}
+{% if s.telegram %}{% if tg(s.telegram) %}<a class="gcall" href="{{ tg(s.telegram) }}" rel="noopener noreferrer" target="_blank">✈ {{ s.telegram }}</a>{% else %}✈ {{ s.telegram }}{% endif %}{% endif %}
+{% endmacro %}
+
+{# name, phone, Telegram, note of a seeker (new: s = {}) #}
+{% macro seeker_fields(key, s) %}
+<label>{{ t('grp_f_name') }} <input name="name" maxlength="80" autocomplete="off" value="{{ fv(key, 'name', s.name or '') }}"></label>
+<label>{{ t('grp_f_phone') }} <input name="phone" type="tel" maxlength="30" autocomplete="off" value="{{ fv(key, 'phone', s.phone or '') }}"></label>
+<label>Telegram <input name="telegram" maxlength="64" autocomplete="off" placeholder="@" value="{{ fv(key, 'telegram', s.telegram or '') }}"></label>
+<label>{{ t('grp_f_note') }} <textarea name="note" maxlength="1000" rows="3">{{ fv(key, 'note', s.note or '') }}</textarea></label>
+{% endmacro %}
+
+{# One showing: what (mode seeker / lost) or to whom (found, lost), the result, the note; its edit form and, for
+   "it is the one", the button that marks everything #}
+{% macro showing(w, back, mode) %}{% set key = 'w-' ~ w.id %}{% set rk = 'r-' ~ w.id %}
+<li class="gshow" id="{{ key }}">
+  {% if mode == 'seeker' %}<a class="grow" href="/grupa/zivotinja?id={{ w.animal|urlencode }}">{% if w.thumb %}<img src="{{ w.thumb }}" alt="" loading="lazy">{% else %}<span class="gnophoto">{{ t('grp_no_photo') }}</span>{% endif %}<span class="gtext"><b>#{{ w.animal }}</b></span></a>{% endif %}
+  <p class="gline">{% if mode == 'lost' %}<a href="/grupa/zivotinja?id={{ w.animal|urlencode }}"><b>#{{ w.animal }}</b></a> → {% endif %}{% if mode != 'seeker' %}<a href="/grupa/osoba?id={{ w.seeker }}">{{ w.seeker_name or w.seeker_phone or ('#' ~ w.seeker) }}</a>{% endif %}
+  <span class="tag res-{{ w.result }}">{{ t('grp_res_' ~ w.result) }}</span></p>
+  {% if w.note %}<p class="gnote">{{ w.note }}</p>{% endif %}
+  <p class="meta">{{ w.who }} · {{ w.updated_at|datetime }}</p>
+  {{ msg(key) }}
+  <div id="{{ rk }}">{{ msg(rk) }}
+  {% if w.plan %}<form method="post" action="/grupa/pokaz/vracen#{{ rk }}" class="form gyes">{{ hidden(rk, back) }}<input type="hidden" name="id" value="{{ w.id }}">
+    <small>{{ t('grp_returned_will', what=w.plan) }}</small>
+    {{ who_field(rk) }}
+    <button class="btn found">{{ t('grp_returned_btn') }}</button>
+  </form>{% endif %}</div>
+  <details{{ ' open' if ferr(key) }}><summary>{{ t('grp_edit_showing') }}</summary>
+    <form method="post" action="/grupa/pokaz/izmena#{{ key }}" class="form">{{ hidden(key, back) }}<input type="hidden" name="id" value="{{ w.id }}">
+      {{ results(key, w.result) }}
+      <label>{{ t('grp_f_note') }} <textarea name="note" maxlength="1000" rows="2">{{ fv(key, 'note', w.note or '') }}</textarea></label>
+      {{ who_field(key) }}
+      <button class="btn">{{ t('grp_save') }}</button>
+    </form>
+  </details>
+</li>
+{% endmacro %}
+
+{# "We showed it" for one pair (found, lost): to which of the lost animal's people, what they said, a note. No people:
+   on the lost animal's own card a hint to add one above, elsewhere a link to that card. #}
+{% macro show_form(key, here, found, lost, whom, lost_url, on_lost=False) %}
+  {{ msg(key) }}
+  <details{{ ' open' if ferr(key) }}><summary>{{ t('grp_showed') }}</summary>
+  {% if not whom %}<p class="meta">{% if on_lost %}{{ t('grp_add_seeker_first') }}{% else %}<a href="{{ lost_url }}#trazi">{{ t('grp_add_seeker_on_lost', id=lost) }}</a>{% endif %}</p>{% else %}
+  <form method="post" action="/grupa/pokaz#{{ key }}" class="form">{{ hidden(key, here) }}<input type="hidden" name="found" value="{{ found }}"><input type="hidden" name="lost" value="{{ lost }}">
+    {% set sv = fv(key, 'seeker', (whom[0].id|string) if whom|length == 1 else '') %}
+    <fieldset><legend>{{ t('grp_shown_whom') }}</legend>
+    {% for s in whom %}<label class="check"><input type="radio" name="seeker" value="{{ s.id }}" {{ 'checked' if sv == s.id|string }}> {{ label(s) }}</label>{% endfor %}
+    </fieldset>
+    {{ results(key) }}
+    <label>{{ t('grp_f_note') }} <textarea name="note" maxlength="1000" rows="2">{{ fv(key, 'note') }}</textarea></label>
+    {{ who_field(key) }}
+    <button class="btn">{{ t('grp_save') }}</button>
+  </form>{% endif %}
+  </details>
+{% endmacro %}
+
+{% macro history(rows) %}
+<details class="ghist" id="istorija"><summary>{{ t('grp_history') }} ({{ rows|length }})</summary>
+{% if not rows %}<p class="meta">{{ t('grp_history_none') }}</p>{% endif %}
+<ul>{% for h in rows %}<li><b>{{ h.what }}</b>{% if h.about %} · {{ h.about }}{% endif %}{% if h.old or h.new %}: {% if h.old %}{{ h.old }} → {% endif %}{{ h.new or '—' }}{% endif %}
+  <span class="meta">{{ h.who }} · {{ h.at|datetime }}</span></li>{% endfor %}</ul>
+</details>
+{% endmacro %}

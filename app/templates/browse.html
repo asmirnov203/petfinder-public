@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% from "_card.html" import card with context %}
+{% block content %}
+<h1>{{ t('found_animals') if kind == 'found' else t('lost_pets') }}</h1>
+<p class="filters">
+  <a href="?kind={{ kind }}" class="{{ '' if species else 'on' }}">{{ t('all') }}</a>
+  {% for k in ['dog', 'cat', 'other'] %}<a href="?kind={{ kind }}&species={{ k }}" class="{{ 'on' if species == k else '' }}">{{ t('sp_' ~ k) }}</a>{% endfor %}
+</p>
+{% if not cards %}<p>{{ t('no_reports') }}</p>{% endif %}
+<div class="grid">{% for r, photos in cards %}{{ card(r, photos) }}{% endfor %}</div>
+{% endblock %}

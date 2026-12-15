@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block robots %}noindex,nofollow{% endblock %}
+{% block title %}{{ t('grp_login_title') }} · {{ site }}{% endblock %}
+{% block content %}
+<h1>{{ t('grp_login_title') }}</h1>
+{% if link %}
+<p class="lead">{{ t('grp_login_lead') }}</p>
+<p><a class="btn tg big" href="{{ link }}" id="gl-go">{{ t('grp_login_btn') }}</a></p>
+<ol class="gsteps">
+  <li>{{ t('grp_login_step1') }}</li>
+  <li>{{ t('grp_login_step2') }}</li>
+  <li>{{ t('grp_login_step3') }}</li>
+</ol>
+<p class="meta" id="gl-wait" data-next="/grupa/prijava/dalje?nazad={{ here|urlencode }}">{{ t('grp_login_wait', n=minutes) }}
+  <a href="{{ here }}">{{ t('grp_login_reload') }}</a></p>
+<details class="gqr"><summary>{{ t('grp_login_computer') }}</summary>
+  <div class="gqr-box">{{ qr }}<p class="meta">{{ t('grp_login_scan') }}</p></div>
+</details>
+{% elif busy %}
+<p class="err" role="alert">{{ t('grp_login_busy') }}</p>
+{% else %}
+<p class="err" role="alert">{{ t('grp_login_no_bot') }}</p>
+{% endif %}
+<p class="meta">{{ t('grp_login_no_access') }}</p>
+<p class="meta"><a href="/grupa/pomoc">📖 {{ t('grp_help') }}</a>{% if password %} · <a href="/grupa/lozinka">{{ t('grp_login_password') }}</a>{% endif %}</p>
+{% endblock %}

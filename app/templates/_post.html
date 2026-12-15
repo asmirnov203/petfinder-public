@@ -1,0 +1,17 @@
+{# A post published elsewhere (posts.py): its source, date, place and a link out. No picture of it (not even the
+   cut-out animal: it is someone else's photo) and no contacts: the person opens the post and checks. #}
+{% macro post_card(p, score) %}
+<article class="card post">
+  <div class="body">
+    <span class="tag {{ p.kind }}">{{ t('kind_' ~ p.kind) }}</span>
+    <span class="tag">{{ t('sp_' ~ p.species) }}</span>
+    <p class="meta"><b>{{ sim(score, p.species) }}</b></p>
+    <p class="meta">🔗 {{ p.source }} · {{ t('post_added_on', date=p.created_at|date) }}</p>
+    {% if p.area %}<p class="meta">📍 {{ p.area|hide_numbers }}</p>{% endif %}
+    {% if p.hint %}<p class="meta">🔎 {{ t('post_find_by', name=p.hint|hide_numbers) }}</p>{% endif %}
+    {% if '/groups/' in p.url and p.source == 'Facebook' %}<p class="meta">{{ t('post_fb_group') }}</p>{% endif %}
+    <a class="btn ghost" href="{{ p.url }}" target="_blank" rel="noopener noreferrer nofollow ugc">{{ t('post_open') }}</a>
+    <p class="meta report-problem"><a href="/kontakt?p={{ p.id }}">⚠️ {{ t('complain_link') }}</a></p>
+  </div>
+</article>
+{% endmacro %}

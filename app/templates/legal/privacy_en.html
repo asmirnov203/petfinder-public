@@ -1,0 +1,43 @@
+<h1>Notice on the processing of personal data</h1>
+<p class="meta">Under Article 23 of the Serbian Law on Personal Data Protection (Official Gazette RS No. 87/2018).</p>
+
+<h2>1. Controller</h2>
+<p>{{ cfg.CONTROLLER_NAME }}, contact: {{ cfg.CONTROLLER_CONTACT }}.</p>
+
+<h2>2. What data we process</h2>
+<ul>
+<li>Photos of the animal that you upload. Before they are stored, all metadata (including GPS location, phone model and time taken) is removed automatically.</li>
+<li>The approximate place you type yourself (street or part of the neighbourhood), the date and the description.</li>
+<li>Contact: name, phone and/or e-mail.</li>
+<li>If you turn on Telegram notifications: the ID of your Telegram chat. Messages go through Telegram (Telegram Messenger Inc., servers outside Serbia) and contain only the notice text and a link to your page, never the other person's contact. This is voluntary; you turn notifications off with the /stop command.</li>
+<li>A Google Maps link — only if you enter one yourself. It is not shown publicly: only the person whose animal matches your report can see it, and only after you both confirm the match. By opening the link, that person goes to Google Maps, where Google's privacy rules apply.</li>
+<li>If you write to us through the "Contact us" form or report a problem with a report: the message text (and the number of the report concerned) and, if you enter one, an e-mail or phone number for the reply. We use them only to answer you.</li>
+</ul>
+<p>Please make sure there are no people, licence plates or house numbers in the photos.</p>
+
+<h2>3. Purpose and legal basis</h2>
+<p>The only purpose is to connect owners of lost animals with the people who found them. The legal basis is your consent (Article 12(1)(1) of the Law), which you can withdraw at any time by deleting the report.</p>
+
+<h2>3a. Posts from elsewhere</h2>
+<p>Volunteers add links to public posts about lost and found animals published elsewhere (Instagram, Facebook, Telegram, other sites), and some sites that allow it are read automatically, so that owners and finders can find them more easily. We keep the link, the name of the source, the kind of post, the place and a numerical description of how the animal looks; the photo is used only to compute it and is deleted at once. We keep no photos, no text of the post, no names and no phone numbers. The site shows only the source, the date, the place and the link to the post. The legal basis is the legitimate interest in returning lost animals to their owners (Article 12(1)(6) of the Law). Posts are deleted automatically after {{ cfg.POST_DAYS }} days; if a post is yours or something is wrong with it, we will remove it at once: write via “Report a problem” next to the post or through the <a href="/kontakt">“Contact us”</a> form.</p>
+
+<h2>3b. Data of volunteer groups</h2>
+{# za pravnika: pravni osnov — predlog je pristanak osobe koja se sama obratila grupi (čl. 12. st. 1. t. 1)); alternativa: legitimni interes (t. 6)). Proveriti i da li je grupa obrađivač ili zajednički rukovalac. #}
+<p>Volunteer groups that help search for animals keep their records with us: photos and description of the animal, the part of town and its status, and for a found animal where it is now and the contact of the volunteer who knows; people looking for an animal (name, phone, Telegram, a note); which found animal was shown to whom and with what result; a history of changes with the name of the volunteer who made them. The purpose is to return the animal to its owner. Only the volunteers of that group see this data, with the group's password; it is not shown publicly on the site. Metadata, including GPS location, is removed from the photos. The legal basis is the consent of the person who contacted the group themselves (Article 12(1)(1) of the Law). An animal's record is deleted after {{ cfg.GROUP_DAYS }} days without changes, or earlier when the group deletes it. A person looking for an animal is deleted once no animal is left linked to them and there have been no changes for {{ cfg.GROUP_DAYS }} days. The history of changes is deleted together with the record. The volunteer's name is kept in their browser (a cookie) only for the history of changes. The rights in section 7 apply to this data as well.</p>
+
+<h2>4. Who sees the data</h2>
+<ul>
+<li>Publicly: photos, species, approximate place, date and description.</li>
+<li>The phone number is shown publicly only if you choose so. Otherwise only the other side sees the contact, and only after both sides confirm the match.</li>
+<li>System administrators, for moderation and removing abuse.</li>
+</ul>
+
+<h2>5. Automatic comparison and transfer</h2>
+<p>The comparison of appearance runs on our server in the European Union. If the additional check is switched on, only a cropped photo of the animal is sent to an external image-analysis service — without metadata, description, location or contacts. The system only suggests possible matches; people make the decision.</p>
+
+<h2>6. How long we keep data</h2>
+<p>Active reports are deleted automatically after {{ cfg.OPEN_REPORT_DAYS }} days, resolved ones after {{ cfg.RESOLVED_REPORT_DAYS }} days. You can delete a report immediately via its private link. The Telegram chat ID is deleted together with the report, or at once with the /stop command. Messages sent through the "Contact us" form are deleted after {{ cfg.MESSAGE_DAYS }} days.</p>
+<p>We back up the database and photos every night and keep backups for no more than 14 days, so a deleted report disappears from backups within 14 days of deletion. Copies kept outside the server are encrypted.</p>
+
+<h2>7. Your rights</h2>
+<p>You have the right to access, rectification, erasure, restriction of processing and withdrawal of consent. Contact the controller at {{ cfg.CONTROLLER_CONTACT }} or through the <a href="/kontakt">"Contact us"</a> form. You also have the right to lodge a complaint with the Commissioner for Information of Public Importance and Personal Data Protection (www.poverenik.rs).</p>

@@ -1,0 +1,14 @@
+{% macro card(r, photos, link=True, extra='') %}
+<article class="card">
+  {% if photos %}<img src="/p/{{ photos[0] }}.jpg" alt="" loading="lazy">{% else %}<div class="nophoto">⏳</div>{% endif %}
+  <div class="body">
+    <span class="tag {{ r.kind }}">{{ t('kind_' ~ r.kind) }}</span>
+    <span class="tag">{{ t('sp_' ~ r.species) }}</span>
+    {% if r.name %}<b>{{ r.name|hide_numbers }}</b>{% endif %}
+    <p class="meta">📍 {{ r.area|hide_numbers }}{% if r.event_date %} · {{ r.event_date|hide_numbers }}{% endif %}</p>
+    {% if r.where_now %}<p class="meta">{{ t('now')|capitalize }}: {{ where(r.where_now) }}</p>{% endif %}
+    {{ extra|safe }}
+    {% if link %}<a class="more" href="/a/{{ r.id }}">{{ t('details') }}</a>{% endif %}
+  </div>
+</article>
+{% endmacro %}

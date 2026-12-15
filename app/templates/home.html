@@ -1,0 +1,31 @@
+{% extends "base.html" %}{% from "_card.html" import card with context %}
+{% block content %}
+{% if request.query_params.get('obrisano') %}<p class="ok">{{ t('deleted_ok') }}</p>{% endif %}
+
+<section class="mine-box" id="mine" hidden>
+  <h2>{{ t('your_reports') }}</h2>
+  <ul></ul>
+  <button type="button" class="btn ghost small" data-forget-all data-confirm="{{ t('forget_confirm') }}">{{ t('forget_device') }}</button>
+  <p class="meta">{{ t('forget_hint') }}</p>
+</section>
+
+<section class="hero">
+  <h1>{{ t('hero') }}</h1>
+  <p class="what">{{ t('home_what') }}</p>
+  {% if intake_paused() %}
+  <div class="notice"><b>{{ t('intake_paused_title') }}</b><br>{{ t('intake_paused') }}</div>
+  {% else %}
+  <div class="actions">
+    <a class="btn big lost" href="/nova?kind=lost">🔴 {{ t('btn_lost') }}</a>
+    <a class="btn big found" href="/nova?kind=found">🟢 {{ t('btn_found') }}</a>
+  </div>
+  <p class="meta">{{ t('home_how') }}</p>
+  {% endif %}
+  <p class="small-links"><a href="/o-sajtu">{{ t('about_how') }}</a> · <a href="/browse?kind=found">{{ t('see_found') }}</a> · <a href="/pretraga">{{ t('search_photo') }}</a> · <a href="/link">{{ t('lost_link') }}</a></p>
+</section>
+
+{% if cards %}
+<h2>{{ t('recent_found') }} ({{ counts.get('found', 0) }})</h2>
+<div class="grid">{% for r, photos in cards %}{{ card(r, photos) }}{% endfor %}</div>
+{% endif %}
+{% endblock %}

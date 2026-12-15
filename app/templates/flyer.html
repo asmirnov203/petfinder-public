@@ -1,0 +1,48 @@
+<!doctype html>
+{# A4 flyer. Buttons above it are in the page's language (lang()), the flyer itself in its own (pl). #}
+<html lang="{{ HTML_LANG[lang()] }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>{{ t('flyer_btn') }} · {{ site }}</title>
+<link rel="stylesheet" href="{{ asset['style.css'] }}">
+<script type="application/json" id="pf-t">{{ js_strings(lang())|tojson }}</script>
+</head>
+<body class="flyer-page">
+<div class="flyer-controls noprint">
+  <a href="{{ back }}">{{ t('flyer_back') }}</a>
+  <button type="button" class="btn big found" data-print>{{ t('flyer_print') }}</button>
+  {% set q = '&tel=' ~ (1 if tel else 0) if r else '' %}
+  <p class="langs">{{ t('flyer_lang') }}
+    {% for code in LANGS %}<a href="?jezik={{ code }}{{ q }}" class="{{ 'on' if code == pl }}">{{ code|upper }}</a>{% endfor %}</p>
+  {% if r and r.contact_phone %}
+  <p class="langs"><a href="?jezik={{ pl }}&tel=1" class="{{ 'on' if tel }}">{{ t('flyer_tel_on') }}</a><a href="?jezik={{ pl }}&tel=0" class="{{ 'on' if not tel }}">{{ t('flyer_tel_off') }}</a></p>
+  <p class="meta">{{ t('flyer_tel_note') }}</p>
+  {% endif %}
+</div>
+
+<article class="flyer {{ r.kind if r else 'site' }}" lang="{{ HTML_LANG[pl] }}">
+  <p class="flyer-brand">🐾 {{ site }}</p>
+{% if r %}
+  <h1 class="flyer-title">{{ tr(pl, 'flyer_' ~ r.kind ~ '_' ~ r.species) }}</h1>
+  {% if r.name %}<p class="flyer-name">{{ r.name|hide_numbers }}</p>{% endif %}
+  <div class="flyer-photos n{{ photos|length }}">{% for pid in photos %}<img src="/p/{{ pid }}.jpg" alt="">{% endfor %}</div>
+  <p class="flyer-where">📍 {{ r.area|hide_numbers }}{% if r.event_date %} · {{ r.event_date|hide_numbers|ymd }}{% endif %}</p>
+  {% if r.description %}<p class="flyer-desc">{{ r.description|hide_numbers|truncate(260) }}</p>{% endif %}
+  {% if tel %}<p class="flyer-call">{{ tr(pl, 'flyer_call_' ~ r.kind) }}<br><b>{{ r.contact_phone }}</b>{% if r.contact_name %} <span>{{ r.contact_name }}</span>{% endif %}</p>{% endif %}
+  <div class="flyer-qr">{{ qr }}<p>{{ tr(pl, 'flyer_scan_' ~ r.kind) }}<br><b>{{ qr_text }}</b></p></div>
+{% else %}
+  <h1 class="flyer-title">{{ tr(pl, 'flyer_site_head') }}</h1>
+  <p class="flyer-lead">{{ tr(pl, 'flyer_site_sub') }}</p>
+  <ol class="flyer-steps">
+    <li>{{ tr(pl, 'flyer_step1') }}</li><li>{{ tr(pl, 'flyer_step2') }}</li><li>{{ tr(pl, 'flyer_step3') }}</li>
+  </ol>
+  <div class="flyer-qr">{{ qr }}<p>{{ tr(pl, 'flyer_scan_site') }}<br><b>{{ qr_text }}</b></p></div>
+  <p class="flyer-free">{{ tr(pl, 'flyer_site_free') }}</p>
+  <p class="flyer-small">{{ tr(pl, 'footer_report') }}</p>
+{% endif %}
+</article>
+<script src="{{ asset['app.js'] }}"></script>
+</body>
+</html>

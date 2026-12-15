@@ -1,0 +1,43 @@
+<h1>Obaveštenje o obradi podataka o ličnosti</h1>
+<p class="meta">U skladu sa članom 23. Zakona o zaštiti podataka o ličnosti („Sl. glasnik RS“, br. 87/2018).</p>
+
+<h2>1. Rukovalac</h2>
+<p>{{ cfg.CONTROLLER_NAME }}, kontakt: {{ cfg.CONTROLLER_CONTACT }}.</p>
+
+<h2>2. Koje podatke obrađujemo</h2>
+<ul>
+<li>Fotografije životinje koje postavite. Pre čuvanja se iz njih automatski brišu svi metapodaci (uključujući GPS lokaciju, model telefona i vreme snimanja).</li>
+<li>Približnu lokaciju koju sami upišete (ulica ili deo naselja), datum i opis.</li>
+<li>Kontakt: ime, telefon i/ili e-mail.</li>
+<li>Ako uključite obaveštenja u Telegramu: identifikator vašeg Telegram čata. Poruke idu preko servisa Telegram (Telegram Messenger Inc., serveri van Srbije) i sadrže samo tekst obaveštenja i link ka vašoj stranici, bez kontakata druge strane. Ovo je dobrovoljno; obaveštenja isključujete komandom /stop.</li>
+<li>Link sa Google Maps — samo ako ga sami unesete. Ne prikazuje se javno: vidi ga samo osoba čija se životinja poklapa sa vašom prijavom, i to tek kada oboje potvrdite poklapanje. Otvaranjem linka ta osoba prelazi na Google Maps, na koji se primenjuju Google-ova pravila privatnosti.</li>
+<li>Ako nam pišete preko obrasca „Kontakt“ ili prijavite problem sa prijavom: tekst poruke (i broj prijave o kojoj je reč) i, ako ga sami unesete, e-mail ili telefon za odgovor. Koristimo ih samo da vam odgovorimo.</li>
+</ul>
+<p>Molimo da na fotografijama ne bude ljudi, tablica vozila ni kućnih brojeva.</p>
+
+<h2>3. Svrha i pravni osnov</h2>
+<p>Jedina svrha je povezivanje vlasnika izgubljenih životinja sa osobama koje su životinju našle. Pravni osnov je vaš pristanak (član 12. stav 1. tačka 1) Zakona), koji možete opozvati u svakom trenutku brisanjem prijave.</p>
+
+<h2>3a. Objave sa drugih mesta</h2>
+<p>Volonteri na sajt dodaju linkove ka javnim objavama o izgubljenim i nađenim životinjama sa drugih mesta (Instagram, Fejsbuk, Telegram, drugi sajtovi), a neke sajtove koji to dozvoljavaju čitamo automatski, da bi ih vlasnici i nalaznici lakše pronašli. Čuvamo link, naziv izvora, vrstu objave, mesto i brojčani opis izgleda životinje; fotografija se koristi samo za taj proračun i odmah se briše. Fotografije, tekst objave, imena i brojeve telefona ne čuvamo. Na sajtu se prikazuju samo izvor, datum, mesto i link ka objavi. Pravni osnov je legitimni interes da se izgubljene životinje vrate vlasnicima (član 12. stav 1. tačka 6) Zakona). Objave se brišu automatski posle {{ cfg.POST_DAYS }} dana, a ako je objava vaša ili sa njom nešto nije u redu, uklonićemo je odmah: pišite preko „Prijavi problem“ pored objave ili preko obrasca <a href="/kontakt">Kontakt</a>.</p>
+
+<h2>3b. Podaci volonterskih grupa</h2>
+{# za pravnika: pravni osnov — predlog je pristanak osobe koja se sama obratila grupi (čl. 12. st. 1. t. 1)); alternativa: legitimni interes (t. 6)). Proveriti i da li je grupa obrađivač ili zajednički rukovalac. #}
+<p>Volonterske grupe koje pomažu u potrazi za životinjama čuvaju kod nas svoju evidenciju: fotografije i opis životinje, deo naselja i status, a za nađenu životinju i gde se sada nalazi i kontakt volontera koji to zna; osobe koje traže životinju (ime, telefon, Telegram, napomena); kome je koja nađena životinja pokazana i sa kakvim ishodom; istoriju izmena sa imenom volontera koji ju je uneo. Svrha je da se životinja vrati vlasniku. Ove podatke vide samo volonteri te grupe, uz lozinku grupe; na sajtu se ne prikazuju javno. Iz fotografija se brišu metapodaci, uključujući GPS lokaciju. Pravni osnov je pristanak osobe koja se sama obratila grupi (član 12. stav 1. tačka 1) Zakona). Zapis o životinji briše se posle {{ cfg.GROUP_DAYS }} dana bez izmena ili ranije, kada ga grupa obriše. Osoba koja traži briše se kada uz nju nije ostala nijedna životinja i {{ cfg.GROUP_DAYS }} dana nije bilo izmena. Istorija izmena briše se zajedno sa zapisom. Ime volontera čuva se u njegovom pregledaču (kolačić) samo radi istorije izmena. Prava iz tačke 7 važe i za ove podatke.</p>
+
+<h2>4. Ko vidi podatke</h2>
+<ul>
+<li>Javno: fotografije, vrsta, približna lokacija, datum i opis.</li>
+<li>Telefon se prikazuje javno samo ako to sami označite. U suprotnom kontakt vidi samo druga strana, i to tek kada obe strane potvrde poklapanje.</li>
+<li>Administratori sistema radi moderacije i uklanjanja zloupotreba.</li>
+</ul>
+
+<h2>5. Automatsko poređenje i prenos</h2>
+<p>Poređenje izgleda radi na našem serveru u Evropskoj uniji. Ako je uključena dodatna provera, spoljnom servisu za analizu slike šalje se isključivo isečak fotografije sa životinjom — bez metapodataka, opisa, lokacije i kontakata. Sistem samo predlaže moguća poklapanja; odluku donose ljudi.</p>
+
+<h2>6. Koliko dugo čuvamo podatke</h2>
+<p>Aktivne prijave se brišu automatski posle {{ cfg.OPEN_REPORT_DAYS }} dana, a rešene posle {{ cfg.RESOLVED_REPORT_DAYS }} dana. Prijavu možete obrisati odmah, preko privatnog linka. Identifikator Telegram čata briše se zajedno sa prijavom ili odmah komandom /stop. Poruke poslate preko obrasca „Kontakt“ brišu se posle {{ cfg.MESSAGE_DAYS }} dana.</p>
+<p>Rezervne kopije baze i fotografija pravimo svake noći i čuvamo najviše 14 dana. Zato obrisana prijava nestaje i iz rezervnih kopija najkasnije 14 dana posle brisanja. Kopije koje se čuvaju van servera su šifrovane.</p>
+
+<h2>7. Vaša prava</h2>
+<p>Imate pravo na pristup, ispravku, brisanje, ograničenje obrade i opoziv pristanka. Obratite se rukovaocu na {{ cfg.CONTROLLER_CONTACT }} ili preko obrasca <a href="/kontakt">Kontakt</a>. Imate pravo i na pritužbu Povereniku za informacije od javnog značaja i zaštitu podataka o ličnosti (www.poverenik.rs).</p>

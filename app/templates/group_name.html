@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% from "group_forms.html" import msg with context %}
+{% block robots %}noindex,nofollow{% endblock %}
+{% block title %}{{ t('grp_your_name') }} · {{ t('grp_title', name=grp) }}{% endblock %}
+{% block content %}
+<p><a href="{{ back }}">{{ t('grp_back_short') }}</a></p>
+<h1>{{ t('grp_your_name') }}</h1>
+<form method="post" action="/grupa/ime#who" class="form" id="who"><input type="hidden" name="dalje" value="{{ back }}">
+  {{ msg('who') }}
+  <label>{{ t('grp_your_name') }} <small>{{ t('grp_your_name_hint') }}</small>
+    <input name="who" maxlength="40" autocomplete="name" value="{{ fv('who', 'who', me) }}"></label>
+  <button class="btn">{{ t('grp_save') }}</button>
+</form>
+{% endblock %}

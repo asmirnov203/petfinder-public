@@ -1,0 +1,12 @@
+.git
+.venv
+.env
+data
+backups
+eval
+tests
+deploy
+**/__pycache__
+*.pt
+.DS_Store
+.venv-tools

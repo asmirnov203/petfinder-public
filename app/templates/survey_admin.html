@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Анкеты волонтёров — {{ site }}</title>
+<link rel="stylesheet" href="{{ asset['style.css'] }}">
+<link rel="stylesheet" href="{{ asset['survey.css'] }}">
+</head>
+<body class="sv">
+<header class="top"><a href="/admin" class="brand">🐾 {{ site }} · /admin</a></header>
+<main>
+<h1>Анкеты волонтёров ({{ rows|length }})</h1>
+<p class="meta">Ссылки: {{ cfg.BASE_URL }}/anketa/&lt;ключ&gt;, ключи — SURVEY_KEYS в .env («ключ» — основная анкета, «ключ=extra» — дополнение). Удалите ответы, когда они больше не нужны.</p>
+{% macro ans(qid, a, questions) %}{% set v = a.get(qid) %}{% set note = a.get(qid ~ '_note') %}
+{% if v or note %}<div class="q"><span class="qt">{{ questions[qid][2] }}</span>
+  {% if v %}<div>{% if v is string %}{{ v }}{% else %}{{ v|join(' · ') }}{% endif %}</div>{% endif %}
+  {% if note %}<div class="meta">💬 {{ note }}</div>{% endif %}</div>{% endif %}{% endmacro %}
+{% for r, a, v, questions in rows %}
+<article class="part">
+  <h2>Ключ {{ r.key[:6] }}… · {{ 'дополнение' if v == 'extra' else 'основная' }} · отвечено {{ answered(a, questions) }} из {{ questions|length }}</h2>
+  <p class="meta">Начато {{ r.created_at|hm }} · изменено {{ r.updated_at|hm }} · {% if r.done_at %}отправлено {{ r.done_at|hm }}{% else %}ещё не отправлено{% endif %}</p>
+  {% for qid in questions %}{{ ans(qid, a, questions) }}{% endfor %}
+  <form method="post" action="/admin/anketa/{{ r.key }}/obrisi" data-confirm="Удалить эти ответы?"><button class="btn small danger">Удалить ответы</button></form>
+</article>
+{% else %}<p>Ответов пока нет.</p>{% endfor %}
+</main>
+<script src="{{ asset['app.js'] }}"></script>
+</body>
+</html>

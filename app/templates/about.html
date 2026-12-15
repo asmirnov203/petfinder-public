@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ t('about_link') }} · {{ site }}{% endblock %}
+{% block head %}
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{ t('about_link') }} · {{ site }}">
+<meta property="og:description" content="{{ t('home_what') }}">
+<meta property="og:url" content="{{ cfg.BASE_URL }}/o-sajtu{{ '' if lang() == 'sr' else '?lang=' ~ lang() }}">
+<meta property="og:image" content="{{ cfg.BASE_URL }}/static/about/{{ lang() }}-match.jpg">
+{% endblock %}
+{% block content %}
+<article class="text about">
+{% include "about/about_" ~ lang() ~ ".html" %}
+<p class="actions">{% if not intake_paused() %}<a class="btn lost" href="/nova?kind=lost">🔴 {{ t('btn_lost') }}</a> <a class="btn found" href="/nova?kind=found">🟢 {{ t('btn_found') }}</a> {% endif %}<a class="btn ghost" href="/pretraga">{{ t('search_photo') }}</a></p>
+</article>
+{% endblock %}
