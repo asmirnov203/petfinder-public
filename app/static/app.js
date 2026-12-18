@@ -146,7 +146,36 @@ window.PF = (() => {
   const wait = $('#gl-wait');
   if (wait) waitLogin(wait.dataset.next);
 
+  // /grupa/sajtovi: photos from other sites, centred and enlarged on the animal ("x% y% zoom"); a photo that does
+  // not load (the post was removed) gives way to its note.
+  function photoGone(img) {
+    const a = img.closest('.gextph');
+    if (!a) return;
+    a.querySelector('.gextwrap').hidden = true;
+    a.querySelector('.gnophoto').hidden = false;
+  }
+  document.querySelectorAll('img[data-focus]').forEach((img) => {
+    const [x, y, z] = img.dataset.focus.split(' ').map(Number);
+    img.style.objectPosition = `${x}% ${y}%`;
+    img.style.transformOrigin = `${x}% ${y}%`;
+    img.style.transform = `scale(${z})`;
+    if (img.complete && !img.naturalWidth) photoGone(img);
+  });
+  document.addEventListener('error', (ev) => { if (ev.target.matches && ev.target.matches('img[data-focus]')) photoGone(ev.target); }, true);
+
+  function copyText(text) {  // Safari: execCommand inside the click itself, where the clipboard API may be refused
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    ta.remove();
+    if (!ok && navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
+  }
+
   document.addEventListener('click', (ev) => {
+    const cp = ev.target.closest('[data-copy]');
+    if (cp) { copyText(cp.dataset.copy); cp.textContent = '✓ ' + cp.dataset.copy; }
     const sh = ev.target.closest('[data-share]');
     if (sh) share(location.origin + (sh.dataset.url || location.pathname), sh.dataset.title);
     if (ev.target.closest('[data-print]')) window.print();

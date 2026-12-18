@@ -214,6 +214,19 @@ r = requests.get(f"{BASE}/animals/F", headers=H1)
 check("F unchanged after errors", r.ok and r.json()["area"] == "Barič, centar" and r.json()["description"] == "", r.text)
 check("max lengths accepted", put_links("F", "found", [pic(d1, 3)], description="y" * 500, area="z" * 80,
                                         link="https://t.me/" + "x" * 287).ok)
+# sex: male | female | unknown (stored NULL); absent -> kept, "" / null -> unknown; a soft factor (section 3)
+check("sex unknown by default", requests.get(f"{BASE}/animals/F", headers=H1).json()["sex"] == "unknown")
+r = put_files("F", "found", [pic(d1, 3)], sex=" Female ")
+check("sex saved", r.ok and r.json()["sex"] == "female", r.text)
+check("PUT without sex keeps it", put_files("F", "found", [pic(d1, 3)]).json()["sex"] == "female")
+r = put_links("F", "found", [pic(d1, 3)], sex="pas")
+check("sex pas -> 400 bad_sex", r.status_code == 400 and r.json()["error"] == "bad_sex", r.text)
+r = put_links("F", "found", [pic(d1, 3)], sex="unknown")
+with db.tx() as c:
+    stored = c.execute("SELECT sex FROM group_animals WHERE grp='volonteri' AND ext_id='F'").fetchone()["sex"]
+check("sex unknown -> NULL", r.ok and r.json()["sex"] == "unknown" and stored is None, f"{r.text} {stored}")
+sexes = [(h["old"], h["new"]) for h in records.history("volonteri", animal="F") if h["what"] == "sex"]
+check("sex changes in history", sorted(sexes) == [("female", "unknown"), ("unknown", "female")], str(sexes))
 check("delete F", requests.delete(f"{BASE}/animals/F", headers=H1).status_code == 204)
 
 # 2c. an animal saved before photos were kept (in production: test1) has no photo urls
@@ -231,6 +244,31 @@ res = r.json().get("results", []) if r.ok else []
 check("similar B: lost only", res and all(x["kind"] == "lost" for x in res), r.text)
 check("similar B: A first", res and res[0]["id"] == "A", r.text)
 check("similar has level", res and res[0]["level"] in ("high", "medium", "low"), r.text)
+check("similar has rank", res and [x["rank"] for x in res] == list(range(1, len(res) + 1)), r.text)
+# the nearest LOOK_TOP of the other kind are at least "medium" from LOOK_FLOOR on; not among the same kind
+with db.tx() as c:
+    aid = c.execute("SELECT id FROM group_animals WHERE grp='volonteri' AND ext_id='A'").fetchone()["id"]
+    low = config.LOOK_FLOOR + 0.01
+    hits = [(aid, low)] * (config.LOOK_TOP + 1) + [(aid, config.LOOK_FLOOR - 0.01)]
+    lv = [x["level"] for x in group_api._results(c, "volonteri", hits, "dog")]
+    lv_same = [x["level"] for x in group_api._results(c, "volonteri", hits, "dog", other_kind=False)]
+check("nearest few: medium, then low", lv == ["medium"] * config.LOOK_TOP + ["low", "low"], str(lv))
+check("among the same kind: thresholds only", lv_same == ["low"] * len(hits), str(lv_same))
+# sex: both known and different -> kept, flagged, not raised; its place among the nearest goes to the next one
+bid = row_id("B")  # its own transaction: not inside the one below
+with db.tx() as c:
+    c.execute("UPDATE group_animals SET sex='female' WHERE id=?", (aid,))
+    hits = [(aid, low)] + [(bid, low)] * (config.LOOK_TOP + 1)
+    rs = group_api._results(c, "volonteri", hits, "dog", sex="male")
+    lv_none = [x["level"] for x in group_api._results(c, "volonteri", hits, "dog")]
+    lv_same_sex = [x["level"] for x in group_api._results(c, "volonteri", hits, "dog", sex="female")]
+    c.execute("UPDATE group_animals SET sex=NULL WHERE id=?", (aid,))
+check("sex mismatch: not raised, next one is",
+      [x["level"] for x in rs] == ["low"] + ["medium"] * config.LOOK_TOP + ["low"], str([x["level"] for x in rs]))
+check("sex mismatch flagged only there", [x["sex_mismatch"] for x in rs] == [True] + [False] * (config.LOOK_TOP + 1)
+      and [x["sex"] for x in rs] == ["female"] + ["unknown"] * (config.LOOK_TOP + 1), str(rs))
+check("no sex or the same sex: as before", lv_none == lv_same_sex == ["medium"] * config.LOOK_TOP + ["low", "low"],
+      f"{lv_none} {lv_same_sex}")
 check("similar has photo urls and fields", res and len(res[0]["photo_urls"]) == 2 and "description" in res[0]
       and "area" in res[0] and "link" in res[0], r.text)
 r = requests.get(f"{BASE}/animals/C/similar?limit=1", headers=H1)
@@ -246,6 +284,13 @@ r = requests.post(f"{BASE}/search", headers=H1, data={"species": "dog", "among":
 check("search: A first", r.ok and r.json()["results"][0]["id"] == "A", r.text)
 check("search saves nothing", requests.get(f"{BASE}/me", headers=H1).json() == before)
 check("search keeps no photo", sorted(os.listdir(group_api.PHOTO_ROOT)) == dirs_before)
+r = requests.post(f"{BASE}/search", headers=H1, data={"species": "dog", "among": "lost", "sex": "male"},
+                  files=[("photo", ("x.jpg", open(pic(d0, 3), "rb"), "image/jpeg"))])
+check("search with sex", r.ok and r.json()["results"][0]["id"] == "A"
+      and r.json()["results"][0]["sex_mismatch"] is False, r.text)
+r = requests.post(f"{BASE}/search", headers=H1, data={"species": "dog", "among": "lost", "sex": "m"},
+                  files=[("photo", ("x.jpg", open(pic(d0, 3), "rb"), "image/jpeg"))])
+check("search: bad sex -> 400", r.status_code == 400 and r.json()["error"] == "bad_sex", r.text)
 
 # 5. one group does not see another's animals
 check("other group: empty", requests.get(f"{BASE}/me", headers=H2).json()["lost"] == 0)
@@ -457,6 +502,54 @@ with db.tx() as c:
     n_hist = c.execute("SELECT COUNT(*) FROM group_history WHERE animal_id=?", (l1,)).fetchone()[0]
 check("nothing left of the records", n_left[:3] == [0, 0, 0] and n_hist == 0, str(n_left))
 
+# 7b. posts from elsewhere ("post": true): only the link and the embeddings are kept, compared like any animal
+IG = "https://www.instagram.com/p/AbC123/"
+r = put_files("P1", "found", [with_gps(pic(d0, 3))], post="true", link=IG + "?igsh=secretaccount&utm_source=x#c",
+              area="Barič", sex="male")
+j = r.json() if r.ok else {}
+check("post saved", r.ok and j["post"] is True and j["photos"] == 1 and j["area"] == "Barič" and j["sex"] == "male", r.text)
+check("post: no photo kept", r.ok and j["photo_urls"] == [] and files_of(row_id("P1")) == []
+      and not os.path.exists(os.path.join(group_api.PHOTO_ROOT, str(row_id("P1")))), r.text)
+check("post: link without tracking", r.ok and j["link"] == IG, r.text)
+check("post: photo -> 404", requests.get(f"{BASE}/animals/P1/photos/1", headers=H1).status_code == 404)
+check("an animal is no post", put_files("Q1", "lost", [pic(d0, 0)]).json()["post"] is False)
+check("Q2 (the other dog)", put_files("Q2", "lost", [pic(d1, 0)]).ok)
+res = requests.get(f"{BASE}/animals/Q1/similar?limit=50", headers=H1).json()["results"]
+p1 = next((x for x in res if x["id"] == "P1"), None)
+check("lost animal -> finds the post, with its link", p1 and p1["post"] is True and p1["link"] == IG
+      and p1["photo_urls"] == [], str(res))
+res = [x["id"] for x in requests.get(f"{BASE}/animals/P1/similar?limit=50", headers=H1).json()["results"]]
+check("post -> finds the lost animal, the same dog first", "Q1" in res and "Q2" in res
+      and res.index("Q1") < res.index("Q2"), str(res))
+check("post of other group -> 404", requests.get(f"{BASE}/animals/P1", headers=H2).status_code == 404)
+r = put_files("P1", "found", [pic(d0, 3)])  # repeated without "post" and link: still a post, still no photo
+check("PUT without post keeps it a post", r.ok and r.json()["post"] is True and r.json()["link"] == IG
+      and r.json()["photo_urls"] == [] and files_of(row_id("P1")) == [], r.text)
+r = put_links("P2", "lost", [pic(d1, 3)], post=True, link="https://www.facebook.com/groups/1/posts/2/")
+check("post in JSON", r.ok and r.json()["post"] is True and r.json()["photo_urls"] == [], r.text)
+for ext, kind, fields, code in (
+        ("P3", "found", {"post": True}, "link_required"),
+        ("P1", "found", {"link": ""}, "link_required"),
+        ("P3", "found", {"post": True, "link": "http://instagram.com/p/1"}, "bad_link"),
+        ("P3", "found", {"post": True, "link": IG, "description": "zvati 064 123 4567"}, "text_for_post"),
+        ("P1", "found", {"description": "zvati 064 123 4567"}, "text_for_post"),
+        ("P3", "lost", {"post": True, "link": IG, "owner_phone": "064 123 4567"}, "text_for_post"),
+        ("P3", "found", {"post": "da", "link": IG}, "bad_post"),
+        ("P3", "found", {"post": 2, "link": IG}, "bad_post"),
+        ("P1", "found", {"post": False}, "post_fixed"),
+        ("Q1", "lost", {"post": True, "link": IG}, "post_fixed")):
+    r = put_links(ext, kind, [pic(d0, 3)], **fields)
+    check(f"{ext} {fields} -> 400 {code}", r.status_code == 400 and r.json()["error"] == code, r.text)
+check("refused posts not saved", row_id("P3") is None)
+check("Q1 still has its photo", files_of(row_id("Q1")) == ["1.jpg"])
+with db.tx() as c:  # a post lives POST_DAYS, an animal GROUP_DAYS
+    c.execute("UPDATE group_animals SET updated_at=? WHERE ext_id IN ('P2', 'Q2')",
+              (time.time() - (config.POST_DAYS + 1) * 86400,))
+group_api.cleanup()
+check("expired post deleted, the animal of that age stays", row_id("P2") is None and row_id("Q2") and row_id("P1"))
+for ext in ("P1", "Q1", "Q2"):
+    check(f"delete {ext}", requests.delete(f"{BASE}/animals/{ext}", headers=H1).status_code == 204)
+
 # 8. on disk: the photos of the animals there are, and only in PHOTO_ROOT (not in the site's PHOTO_DIR)
 check("no site photo files", not os.listdir(config.PHOTO_DIR), str(os.listdir(config.PHOTO_DIR)))
 with db.tx() as c:
@@ -464,7 +557,7 @@ with db.tx() as c:
     ids = {str(r["id"]) for r in c.execute("SELECT id FROM group_animals")}
 check("no personal columns", cols == {"id", "grp", "ext_id", "kind", "species", "photos", "detected",
                                       "created_at", "updated_at", "stored", "description", "area", "link", "status",
-                                      "place", "keeper"},
+                                      "place", "keeper", "sex", "post"},
       str(cols))  # owners' names and phones: group_seekers, never columns of group_animals
 check("photo folders = animals", set(os.listdir(group_api.PHOTO_ROOT)) == ids,
       f"{sorted(os.listdir(group_api.PHOTO_ROOT))} {sorted(ids)}")

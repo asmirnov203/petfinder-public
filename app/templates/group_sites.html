@@ -1,0 +1,41 @@
+{% extends "base.html" %}{% from "group_forms.html" import tabs, whoami with context %}
+{% block robots %}noindex,nofollow{% endblock %}
+{% block title %}{{ t('grp_tab_sites') }} · {{ t('grp_title', name=grp) }}{% endblock %}
+{# One side of a pair: its photos from the other site (cropped on the animal by app.js), then its posts there #}
+{% macro signs(g) %}{% if g.coat or g.marks or g.breed %}<p class="meta gsigns">
+  {%- if g.coat %}{{ t('grp_sites_coat') }}: {% for c in g.coat %}{{ t('grp_col_' ~ c) }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}
+  {%- if g.marks %}{{ '; ' if g.coat }}{{ t('grp_sites_marks') }}: {% for c in g.marks %}{{ t('grp_col_' ~ c) }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}
+  {%- if g.breed %}{% if g.coat or g.marks %}<br>{% endif %}{{ t('grp_sites_breed') }}: {% for b in g.breed %}{{ t('grp_breed_' ~ b) }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}</p>{% endif %}{% endmacro %}
+{% macro side(s, kind, g) %}<div class="ghalf">
+  <span class="tag {{ kind }}">{{ t('kind_' ~ kind) }}</span>
+  {% for f in s.photos %}<a class="gextph{{ ' small' if not loop.first }}" href="{{ s.posts[0].url }}" target="_blank" rel="noopener noreferrer"><span class="gextwrap"><img src="{{ f.src }}" data-focus="{{ f.focus }}" alt="" loading="lazy" referrerpolicy="no-referrer"></span><span class="gnophoto" hidden>{{ t('grp_sites_gone') }}</span></a>{% endfor %}
+  {% if not s.photos %}<span class="gnophoto">{{ t('grp_no_photo') }}</span>{% endif %}
+  {{ signs(g) }}
+  {% for p in s.posts %}<p class="meta"><a href="{{ p.url }}" target="_blank" rel="noopener noreferrer">{{ 'Zajedno za Barič' if p.source == 'vmtech' else 'Nestale šape' }}{% if p.number %} #{{ p.number }}{% endif %} ↗</a>{% if p.number %} <button type="button" class="linkbtn" data-copy="{{ p.number }}">{{ t('grp_sites_copy') }}</button>{% endif %}
+    {% if p.name %}<br><b>{{ p.name }}</b>{% endif %}{% if p.date %} · {{ p.date }}{% endif %}{% if p.place %}<br>📍 {{ p.place }}{% endif %}
+    {% if p.kind and p.kind != kind %}<br><span class="tag gst">{{ t('grp_sites_on_site', kind=t('kind_' ~ p.kind)) }}</span>{% endif %}</p>{% endfor %}
+</div>{% endmacro %}
+{% macro pairs(list, level) %}
+<ul class="glist">{% for p in list %}
+<li class="gbox gpair">
+  <p><span class="tag lvl-{{ level }}">{{ t('grp_sites_' ~ level) }}</span>{% if p.score is not none %} <span class="meta">· {{ t('grp_sites_score') }} {{ '%.2f'|format(p.score) }}{% if opis and p.text.bonus %} · <b>{{ t('grp_sites_weight') }} {{ '%.2f'|format(p.weight) }}</b>{% endif %}</span>{% endif %}
+  {%- for k in ('colour', 'breed') %}{% if p.text[k] %} <span class="tag sig-{{ p.text[k] }}">{{ t('grp_sites_' ~ k ~ '_' ~ p.text[k]) }}</span>{% endif %}{% endfor %}</p>
+  {% if p.note %}<p>{{ p.note }}</p>{% endif %}
+  <div class="gpair2">{{ side(p.lost, 'lost', p.text.lost) }}{{ side(p.found, 'found', p.text.found) }}</div>
+</li>{% endfor %}</ul>
+{% endmacro %}
+{% block content %}
+<h1>{{ t('grp_tab_sites') }}</h1>
+<p class="lead">{{ t('grp_sites_lead') }}</p>
+{{ whoami('/grupa/sajtovi') }}
+{{ tabs('sites', counts) }}
+{% if not ext %}<p>{{ t('grp_sites_none') }}</p>{% else %}
+<p class="meta">{{ t('grp_sites_how', date=ext.made) }}</p>
+<p class="gopis">{% if opis %}<a href="/grupa/sajtovi?opis=0">{{ t('grp_sites_opis_on') }}</a>{% else %}<a href="/grupa/sajtovi?opis=1">{{ t('grp_sites_opis_off') }}</a>{% endif %}</p>
+{% if opis %}<p class="meta">{{ t('grp_sites_opis_how', contra='%.2f'|format(weights.colour_contra), agree='%.2f'|format(weights.breed_agree)) }}</p>{% endif %}
+{% for level in ('strong', 'maybe', 'unsure') %}{% if ext[level] %}
+<h2 id="{{ level }}">{{ t('grp_sites_h_' ~ level) }} ({{ ext[level]|length }})</h2>
+{{ pairs(ext[level], level) }}
+{% endif %}{% endfor %}
+{% endif %}
+{% endblock %}

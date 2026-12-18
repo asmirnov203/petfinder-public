@@ -221,6 +221,59 @@ check("pairs: other group's view", "L1" not in get("/grupa/parovi", auth=A2).tex
 for lang, word in (("en", "Not shown to anyone yet"), ("ru", "Ещё никому не показывали")):
     check(f"pairs {lang}", word in get(f"/grupa/parovi?lang={lang}").text)
 
+# 7a2. "From other sites": no file -> a note; the file's pairs by level; links and photos only on the allowed sites;
+# their photos allowed by the CSP of this page only
+import config
+import json
+
+r = get("/grupa/sajtovi")
+check("sites: page, private, no file", r.ok and private(r) and "No pairs from other sites yet" in get("/grupa/sajtovi?lang=en").text)
+check("sites: tab on the lists", 'href="/grupa/sajtovi"' in get("/grupa").text)
+check("sites: login needed", get("/grupa/sajtovi", auth=None).status_code in (401, 303))
+VM, NS = config.EXT_SITES
+side = lambda url, photo, n: {"posts": [{"source": "nestale", "url": url, "number": n, "kind": "lost", "date": "2026-12-13",
+                                         "name": "<b>Koko</b>", "place": "Barič"}],
+                              "photos": [{"src": photo, "focus": [30, 40, 2]}]}
+with open(os.path.join(os.environ["DATA_DIR"], config.EXT_PAIRS_FILE), "w", encoding="utf-8") as f:
+    json.dump({"made": "2026-12-16", "pairs": [
+        {"level": "strong", "note": "white, brown ear", "score": 0.6,
+         "lost": side(f"{NS}/#a1", f"{NS}/photo/a1", 233), "found": side(f"{VM}/ru/zivotinje/248", f"{VM}/ru/zivotinje/foto/248/x.webp", None),
+         "text": {"lost": {"coat": ["black", "<script>"], "marks": ["white"], "breed": []},
+                  "found": {"coat": ["warm"], "marks": [], "breed": ["nope"]}, "colour": "contra", "breed": "maybe"}},
+        {"level": "strong", "note": "second strong", "score": 0.55,
+         "lost": side(f"{NS}/#e1", f"{NS}/photo/e1", 5), "found": side(f"{NS}/#e2", f"{NS}/photo/e2", 6),
+         "text": {"lost": {"coat": [], "marks": [], "breed": ["puli"]}, "found": {"coat": [], "marks": [], "breed": ["puli"]},
+                  "colour": None, "breed": "agree"}},
+        {"level": "maybe", "note": "evil", "score": 0.5,
+         "lost": side("https://evil.example/#x", "https://evil.example/p.jpg", 1), "found": side(f"{NS}/#b", f"{NS}/photo/b", 2)},
+        {"level": "unsure", "note": "blurry video", "score": None,
+         "lost": side(f"{NS}/#c", "https://evil.example/c.jpg", 3), "found": side(f"{NS}/#d", f"{NS}/photo/d", 4)}]}, f)
+r = get("/grupa/sajtovi?lang=en")
+page = r.text
+csp = r.headers.get("Content-Security-Policy", "")
+check("sites: strong pair with both photos", f'src="{NS}/photo/a1"' in page and f'src="{VM}/ru/zivotinje/foto/248/x.webp"' in page
+      and 'data-focus="30 40 2"' in page and "white, brown ear" in page and 'data-copy="233"' in page)
+check("sites: a post on another site is dropped (and its pair)", "evil" not in page and "Possible candidates" not in page)
+check("sites: undecided pair, photo elsewhere dropped", "Cannot tell from the photos (1)" in page and f'src="{NS}/photo/d"' in page)
+check("sites: names escaped", "<b>Koko</b>" not in page and "&lt;b&gt;Koko" in page)
+check("sites: their photos allowed on this page", all(s in csp for s in config.EXT_SITES) and "script-src 'self';" in csp, csp)
+check("sites: not on the other pages", not any(s in get("/grupa").headers.get("Content-Security-Policy", "")
+                                               for s in config.EXT_SITES))
+for lang, word in (("sr", "Jaki kandidati"), ("ru", "Сильные кандидаты")):
+    check(f"sites {lang}", word in get(f"/grupa/sajtovi?lang={lang}").text)
+# the description: signs shown, unknown classes and values dropped; off -> by similarity, on -> by the sum (Andrey, 16.12.2026)
+check("sites: signs shown", "Coat: black; markings: white" in page and "Breed: Puli" in page and "⚠ coat differs" in page
+      and "✓ same breed" in page and "script&gt;" not in page and "nope" not in page and "sig-maybe" not in page,
+      page[-3000:])
+check("sites: off -> by similarity, no weight", page.index("white, brown ear") < page.index("second strong")
+      and "with the description 0." not in page and 'href="/grupa/sajtovi?opis=1"' in page)
+on = get("/grupa/sajtovi?lang=en&opis=1").text
+check("sites: on -> by the sum, weight shown", on.index("second strong") < on.index("white, brown ear")
+      and "with the description 0.50" in on and "with the description 0.60" in on and "-0.10" in on
+      and 'href="/grupa/sajtovi?opis=0"' in on, on[-3000:])
+check("sites: on in sr, ru", "sa opisom" in get("/grupa/sajtovi?lang=sr&opis=1").text
+      and "с описанием" in get("/grupa/sajtovi?lang=ru&opis=1").text)
+
 # 7b. forms: every one saves and writes the history with the volunteer's name; without a name the error is at the
 # form and what was typed stays; another group's records are 404; cross-site POST 403; text is escaped
 import group_records as gr
@@ -528,6 +581,16 @@ for lang in ("sr", "en", "ru"):
           str(imgs))
     check(f"guide {lang}: no group, no password", "volonteri" not in page and A1[1] not in page)
 check("guide linked from /grupa", 'href="/grupa/pomoc"' in ses.get(f"{SITE}/grupa").text)
+
+# a post from elsewhere (PUT with "post"): its card has the link and says why there is no photo
+put("P1", "found", [pic(d0, 3)], post="true", link="https://www.instagram.com/p/AbC123/")
+page = get("/grupa/zivotinja?id=P1&lang=sr").text
+check("post: link, no photo, why", 'href="https://www.instagram.com/p/AbC123/"' in page and "/grupa/foto?id=P1" not in page
+      and "objava sa drugog mesta" in page and "pre nego što je sajt" not in page, page[:300])
+check("post: photo -> 404", get("/grupa/foto?id=P1&n=1").status_code == 404)
+check("card of an old record: the old text", "pre nego što je sajt" in get("/grupa/zivotinja?id=OLD&lang=sr").text)
+check("list with a post", "#P1" in get("/grupa?kind=found").text)
+check("pairs with a post", "#P1" in get("/grupa/parovi").text)
 
 # 8. wrong passwords: a request without one does not count, the 6th try gets 429 even with the right password;
 # /admin has a counter of its own

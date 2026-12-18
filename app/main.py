@@ -230,7 +230,7 @@ async def security_headers(request: Request, call_next):
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["Referrer-Policy"] = "no-referrer"  # private links must not leak via Referer
     resp.headers["X-Frame-Options"] = "DENY"
-    resp.headers["Content-Security-Policy"] = CSP
+    resp.headers["Content-Security-Policy"] = CSP_EXT if request.url.path == "/grupa/sajtovi" else CSP
     if request.url.path.startswith(("/r/", "/admin", "/anketa", "/api/")):  # contacts: not kept in the browser cache or by proxies
         resp.headers["Cache-Control"] = "no-store"
     return resp
@@ -240,6 +240,8 @@ async def security_headers(request: Request, call_next):
 # the previews in the form, forms only to this site, no framing.
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; "
        "form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
+# The group's tab "From other sites" only: also photos from those sites' own servers (Andrey, 16.12.2026).
+CSP_EXT = CSP.replace("img-src 'self' blob:", "img-src 'self' blob: " + " ".join(config.EXT_SITES))
 
 
 def report_by_token(c, token):

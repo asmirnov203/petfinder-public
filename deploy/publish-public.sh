@@ -11,9 +11,10 @@ REPO="https://github.com/asmirnov203/petfinder-public.git"
 FRESH=0
 if [ "${1:-}" = "--fresh" ]; then FRESH=1; shift; fi
 REF="${1:-origin/main}"
-# Not public: notes and decisions, the server and the domain, security scanners' baselines
+# Not public: notes and decisions, the server and the domain, how the volunteers' group works (names, its bot),
+# security scanners' baselines
 EXCLUDE=(CLAUDE.md docs/decisions.md docs/status.md docs/planning.md docs/features/deploy-and-server.md
-         docs/features/domain.md .claude .secrets.baseline .bandit-baseline.json)
+         docs/features/domain.md docs/features/volunteers.md .claude .secrets.baseline .bandit-baseline.json)
 
 git fetch -q origin
 SHA=$(git rev-parse --short "$REF")

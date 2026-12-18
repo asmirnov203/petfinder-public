@@ -293,6 +293,8 @@ MIGRATIONS = {
         "status": "TEXT",       # group_records.STATUSES[kind]; NULL (rows before 15.12.2026): the kind's first one
         "place": "TEXT",        # a found animal: where it is now (a shelter, foster care...), typed in /grupa
         "keeper": "TEXT",       # a found animal: contact of the volunteer who knows where it is (/grupa)
+        "sex": "TEXT",          # male | female; NULL: unknown (Andrey and the group, 16.12.2026)
+        "post": "INTEGER NOT NULL DEFAULT 0",  # 1: a post from elsewhere, only its link and embeddings (18.12.2026)
     },
 }
 

@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import os
 import hashlib
+import json
 import re
 import secrets
 import threading
@@ -289,6 +290,8 @@ def _history(lang: str, rows: list[dict], *, names: dict | None = None, kind: st
             key = "kind_" + x
         elif what == "species":
             key = "sp_" + x
+        elif what == "sex":
+            key = "grp_sex_" + x
         elif what in ("link", "unlink"):
             return "" if names is not None else f"#{x}"
         return i18n.t(lang, key) if key in i18n.T else x
@@ -323,7 +326,7 @@ def _list_page(request: Request, grp: str, kind: str, strana: str, bad=None):
         rows = c.execute("SELECT * FROM group_animals WHERE grp=? AND kind=? ORDER BY created_at DESC, id DESC "
                          "LIMIT ? OFFSET ?", (grp, kind, PER_PAGE, (page - 1) * PER_PAGE)).fetchall()
     items = [{"id": a["ext_id"], "species": a["species"], "area": a["area"] or "", "day": _day(a["created_at"]),
-              "url": _card_url(a["ext_id"]), "thumb": _photo_url(a["ext_id"], 1) if a["stored"] else None,
+              "sex": a["sex"] or "", "url": _card_url(a["ext_id"]), "thumb": _photo_url(a["ext_id"], 1) if a["stored"] else None,
               "st": _status_key(kind, gr.animal_status(a))} for a in rows]
     return _page(request, "group_list.html", {"grp": grp, "kind": kind, "counts": counts, "items": items,
                                               "page": page, "pages": pages,
@@ -337,7 +340,7 @@ def _animal_page(request: Request, grp: str, ext_id: str, bad=None):
     rec = gr.animal_records(grp, ext_id)
     other = "found" if kind == "lost" else "lost"
     similar = [{"id": s["id"], "species": s["species"], "area": s["area"], "level": s["level"],
-                "score": s["score"], "url": _card_url(s["id"]),
+                "score": s["score"], "url": _card_url(s["id"]), "sex": s["sex"], "sex_mismatch": s["sex_mismatch"],
                 "thumb": _photo_url(s["id"], 1) if s["photo_urls"] else None,
                 "st": _status_key(other, s["status"]) if s.get("status") else None}
                for s in group_api.similar_to(grp, a, "other", SIMILAR)]
@@ -374,7 +377,7 @@ def _pair_key(lost: str, found: str) -> str:
 
 def _pairs_page(request: Request, grp: str, strana: str, bad=None):
     """Possible pairs of the group: each lost animal still searched for with its best found ones of high or medium
-    similarity (not returned, not dead). Not shown to anybody yet first (high, then by score), then those shown."""
+    level (medium includes the nearest few, group_api._results; not returned, not dead). Not shown to anybody yet first (high, then by score), then those shown."""
     with db.tx() as c:
         lost = c.execute("SELECT * FROM group_animals WHERE grp=? AND kind='lost' ORDER BY created_at DESC, id DESC",
                          (grp,)).fetchall()
@@ -486,6 +489,85 @@ def seekers(request: Request, status: str = "", q: str = "", strana: str = "1", 
 @router.get("/parovi", response_class=HTMLResponse)
 def pairs(request: Request, strana: str = "1", grp: str = Depends(group_only)):
     return _pairs_page(request, grp, strana)
+
+
+def _ext_url(u) -> str | None:
+    """A link or photo on one of config.EXT_SITES, else None."""
+    return u if isinstance(u, str) and any(u.startswith(s + "/") for s in config.EXT_SITES) and '"' not in u else None
+
+
+def _ext_side(s: dict) -> dict:
+    posts = [{"url": _ext_url(p.get("url")), "source": "vmtech" if p.get("source") == "vmtech" else "nestale",
+              "number": p["number"] if isinstance(p.get("number"), int) else None,
+              "kind": p.get("kind") if p.get("kind") in ("lost", "found") else None,
+              **{k: str(p.get(k) or "")[:80] for k in ("date", "name", "place")}} for p in s.get("posts", [])]
+    photos = []
+    for f in s.get("photos", []):
+        src, fo = _ext_url(f.get("src")), f.get("focus")
+        if src and isinstance(fo, list) and len(fo) == 3 and all(isinstance(v, (int, float)) for v in fo):
+            photos.append({"src": src, "focus": f"{min(max(fo[0], 0), 100):g} {min(max(fo[1], 0), 100):g} "
+                                                f"{min(max(fo[2], 1), 3):g}"})
+    return {"posts": [p for p in posts if p["url"]], "photos": photos[:3]}
+
+
+def _ext_text(t) -> dict:
+    """The signs read from the two posts' texts (eval/text_signs.py via the export): class names known to i18n only,
+    "agree" / "contra" / None per sign, and what they add to the similarity (config.TEXT_WEIGHTS)."""
+    t = t if isinstance(t, dict) else {}
+
+    def names(v, prefix):
+        return [x for x in v if isinstance(x, str) and prefix + x in i18n.T][:6] if isinstance(v, list) else []
+
+    def side(s):
+        s = s if isinstance(s, dict) else {}
+        return {"coat": names(s.get("coat"), "grp_col_"), "marks": names(s.get("marks"), "grp_col_"),
+                "breed": names(s.get("breed"), "grp_breed_")}
+
+    out = {"lost": side(t.get("lost")), "found": side(t.get("found"))}
+    for k in ("colour", "breed"):
+        out[k] = t.get(k) if t.get(k) in ("agree", "contra") else None
+    w = config.TEXT_WEIGHTS
+    out["bonus"] = round((w["colour_contra"] if out["colour"] == "contra" else 0)
+                         + (w["breed_contra"] if out["breed"] == "contra" else 0)
+                         + (w["breed_agree"] if out["breed"] == "agree" else 0), 2)
+    return out
+
+
+def ext_pairs(opis: bool = False) -> dict:
+    """The pairs from other sites checked by eye (config.EXT_PAIRS_FILE, eval/ext_pairs_export.py): only our notes,
+    links to the posts and to their photos on those sites, the signs from their texts. {} if there is no file.
+    opis: the description counts (Andrey, 16.12.2026): "weight" = similarity + the signs' bonus, each level ordered
+    by it; otherwise the file's order (by similarity)."""
+    path = os.path.join(config.DATA_DIR, config.EXT_PAIRS_FILE)
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    out = {"made": str(d.get("made") or "")[:10], "strong": [], "maybe": [], "unsure": []}
+    for p in d.get("pairs", []):
+        if p.get("level") in out and isinstance(p.get("lost"), dict) and isinstance(p.get("found"), dict):
+            lost, found = _ext_side(p["lost"]), _ext_side(p["found"])
+            if lost["posts"] and found["posts"]:
+                score = p.get("score")
+                score = float(score) if isinstance(score, (int, float)) else None
+                text = _ext_text(p.get("text"))
+                out[p["level"]].append({"note": str(p.get("note") or "")[:400], "lost": lost, "found": found,
+                                        "score": score, "text": text,
+                                        "weight": round(score + text["bonus"], 2) if score is not None else None})
+    if opis:
+        for level in ("strong", "maybe", "unsure"):
+            out[level].sort(key=lambda p: (p["weight"] is None, -(p["weight"] or 0)))
+    return out
+
+
+@router.get("/sajtovi", response_class=HTMLResponse)
+def ext_sites(request: Request, opis: str = "", grp: str = Depends(group_only)):
+    """Pairs from pomoc.vmtech.rs and Nestale sape checked by eye; photos load from those sites (CSP_EXT in main).
+    ?opis=1: the description counts in the order (ext_pairs)."""
+    on = opis == "1"
+    return _page(request, "group_sites.html", {"grp": grp, "counts": _counts(grp), "ext": ext_pairs(on), "opis": on,
+                                                "weights": config.TEXT_WEIGHTS})
 
 
 @router.get("/osoba", response_class=HTMLResponse)

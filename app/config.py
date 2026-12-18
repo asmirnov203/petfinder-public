@@ -32,6 +32,22 @@ CALIBRATION = {
 _HIGH_ENV, _MID_ENV = os.environ.get("HIGH_SCORE"), os.environ.get("MID_SCORE")
 
 
+# Sites whose photos the group's tab "From other sites" (/grupa/sajtovi) shows from their own servers, links to
+# their posts: allowed in img-src of that page only (Andrey, 16.12.2026; docs/features/group-api.md).
+EXT_SITES = ("https://pomoc.vmtech.rs", "https://baric-nestale-sape.anjica-loncar.chatgpt.site")
+EXT_PAIRS_FILE = "ext_pairs.json"  # in DATA_DIR: made by eval/ext_pairs_export.py
+
+# The look by eye at 16.12.2026 (docs/features/group-api.md): true pairs stood 1st-4th among the nearest at
+# similarity 0.45-0.72, mostly under the "medium" threshold. So the nearest LOOK_TOP dogs or cats of the other
+# kind are at least "medium" when their similarity is at least LOOK_FLOOR.
+LOOK_TOP = 3
+LOOK_FLOOR = 0.40
+# The description as an optional factor on /grupa/sajtovi (Andrey, 16.12.2026; eval/text_signs.py, measured on the pairs
+# found by eye: no real pair had a contradiction, the same breed helped with the rare ones). Added to the similarity
+# when the volunteer turns it on; the pairs of each level are then ordered by the sum.
+TEXT_WEIGHTS = {"colour_contra": -0.10, "breed_contra": -0.10, "breed_agree": 0.05}
+
+
 def thresholds(species: str) -> tuple[float, float]:
     """(high, mid) similarity thresholds for the labels and e-mail alerts."""
     cal = CALIBRATION.get(EMBEDDER, {"dog": (0.75, 0.6), "cat": (0.75, 0.6)})

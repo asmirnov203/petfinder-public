@@ -6,7 +6,7 @@
 <p><a href="/grupa?kind={{ a.kind }}">{{ t('grp_back') }}</a></p>
 {{ whoami(here) }}
 <h1>#{{ a.ext_id }}</h1>
-<p><span class="tag {{ a.kind }}">{{ t('kind_' ~ a.kind) }}</span> <span class="tag">{{ t('sp_' ~ a.species) }}</span> <span class="tag gst">{{ t('grp_st_' ~ a.kind ~ '_' ~ status) }}</span></p>
+<p><span class="tag {{ a.kind }}">{{ t('kind_' ~ a.kind) }}</span> <span class="tag">{{ t('sp_' ~ a.species) }}</span>{% if a.sex %} <span class="tag">{{ t('grp_sex_' ~ a.sex) }}</span>{% endif %} <span class="tag gst">{{ t('grp_st_' ~ a.kind ~ '_' ~ status) }}</span></p>
 {% if a.area %}<p>📍 {{ a.area }}</p>{% endif %}
 {% if a.place %}<p>🏠 {{ t('grp_place') }}: {{ a.place }}</p>{% endif %}
 {% if a.keeper %}<p>🙋 {{ t('grp_keeper') }}: {{ a.keeper }}{% if keeper_tel %} <a class="gcall" href="{{ keeper_tel }}">📞</a>{% endif %}</p>{% endif %}
@@ -15,7 +15,7 @@
 <div class="gphotos">{% for p in photos %}<a href="{{ p }}"><img src="{{ p }}" alt="{{ t('grp_photo_n', n=loop.index) }}"></a>{% endfor %}</div>
 {% else %}
 <p class="gnophoto big">{{ t('grp_no_photo') }}</p>
-<p class="meta">{{ t('grp_no_photo_old') }}</p>
+<p class="meta">{{ t('grp_no_photo_post' if a.post else 'grp_no_photo_old') }}</p>
 {% endif %}
 {% if a.description %}<p class="gdesc">{{ a.description }}</p>{% endif %}
 {% if a.link %}<p>{{ t('grp_link') }}: <a class="glink" href="{{ a.link }}" rel="noopener noreferrer" target="_blank">{{ a.link }}</a></p>{% endif %}
@@ -72,7 +72,7 @@
 <p class="meta">{{ t('grp_similar_note') }}</p>
 {% if not similar %}<p>{{ t('grp_similar_none') }}</p>{% endif %}
 <ul class="glist">{% for it in similar %}{% set key = 'show-' ~ it.id %}
-{% call row(it, note=t({'high': 'sim_high', 'medium': 'sim_mid', 'low': 'sim_low'}[it.level]) ~ ' · ' ~ '%.2f'|format(it.score)) %}
+{% call row(it, note=t({'high': 'sim_high', 'medium': 'sim_mid', 'low': 'sim_low'}[it.level]) ~ ' · ' ~ '%.2f'|format(it.score) ~ (' · ⚠ ' ~ t('grp_sex_mismatch') if it.sex_mismatch else '')) %}
 {% set lost = a.kind == 'lost' %}{% set whom = seekers if lost else it.seekers %}<div class="gmore" id="{{ key }}">
   {% for w in shown.get(it.id, []) %}<p class="meta">{{ t('grp_shown_to', name=w.seeker_name or w.seeker_phone or ('#' ~ w.seeker)) }} <span class="tag res-{{ w.result }}">{{ t('grp_res_' ~ w.result) }}</span></p>{% endfor %}
   {{ show_form(key, here, it.id if lost else a.ext_id, a.ext_id if lost else it.id, whom, it.url, on_lost=lost) }}

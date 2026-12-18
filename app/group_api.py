@@ -9,7 +9,10 @@ hold the owner's contacts for the volunteers); it is shown to the group only and
 The photos go away with the animal (DELETE, a new PUT, GROUP_DAYS). Results name the group's own ids only; site
 reports are not part of the results (yet). Since 15.12.2026 the group's main records are here too (group_records.py):
 a PUT may carry the animal's status and, for a lost one, its owner (a "seeker", found again by phone); GET shows the
-status, the seekers and the showings; GET /seekers/{id} one seeker.
+status, the seekers and the showings; GET /seekers/{id} one seeker. Since 16.12.2026 an optional sex (male, female,
+unknown): a soft factor, never a filter (see _results). Since 18.12.2026 a PUT with "post": true is a post from
+elsewhere (Instagram, Facebook...): compared like any animal, but only its link and embeddings are kept, no photo, no
+text, no contacts, and for POST_DAYS only (the rule for other people's posts, docs/features/posts.md).
 
 Access: one key per group in GROUP_API_KEYS ("Authorization: Bearer <key>"); a group sees only its own animals.
 Docs for the group's developers: docs/features/group-api.md.
@@ -37,6 +40,7 @@ import config
 import db
 import group_records as records
 import imaging
+import posts
 import service
 from embedders import get_embedder
 
@@ -48,6 +52,7 @@ MAX_LIMIT = 50
 # empty (or null): cleared.
 TEXTS = {"description": (500, "description_too_long"), "area": (80, "area_too_long")}
 MAX_LINK = 300
+SEXES = ("male", "female", "unknown")  # stored: male | female | NULL (unknown)
 # Cleaned photos of the groups' animals: PHOTO_ROOT/<row id>/<n>.jpg. Not under PHOTO_DIR (served at /p/) and named
 # by our row id, never by the group's id (".." is a valid group id).
 PHOTO_ROOT = os.path.join(config.DATA_DIR, "group_photos")
@@ -141,15 +146,27 @@ def _search(grp, vecs, want_kind, species, exclude=None, k=10):
     return service.search_in(ix, _lock, vecs, want_kind, species, exclude=exclude, k=k)
 
 
-def _results(c, grp, hits, species):
+def _results(c, grp, hits, species, other_kind=True, sex=None):
+    """hits best first. rank: the place among them (1 = nearest). Among the other kind, the nearest
+    config.LOOK_TOP dogs or cats are at least "medium" from config.LOOK_FLOOR on (Andrey, 16.12.2026).
+    sex (male | female | None): the searched animal's. Both known and different: sex_mismatch, kept in the list with
+    its score and threshold level, but not raised to "medium" and not counted among the nearest few, whose place goes
+    to the next one (Andrey and the group, 16.12.2026: a soft factor, a wrong sex must not hide the real pair)."""
     hi, mid = config.thresholds(species)
     out = []
-    for aid, score in hits:
+    near = 0  # the place among the hits whose sex does not differ
+    for rank, (aid, score) in enumerate(hits, 1):
         a = c.execute("SELECT * FROM group_animals WHERE id=? AND grp=?", (aid, grp)).fetchone()
         if a:
+            mismatch = bool(sex and a["sex"] and sex != a["sex"])
+            near += not mismatch
             level = "high" if score >= hi else "medium" if score >= mid else "low"
+            if (level == "low" and other_kind and not mismatch and a["species"] in ("dog", "cat")
+                    and near <= config.LOOK_TOP and score >= config.LOOK_FLOOR):
+                level = "medium"
             out.append({"id": a["ext_id"], "kind": a["kind"], "species": a["species"],
-                        "score": round(float(score), 3), "level": level, **_extra(a)})
+                        "score": round(float(score), 3), "level": level, "rank": rank, "sex_mismatch": mismatch,
+                        **_extra(a)})
     return out
 
 
@@ -183,11 +200,14 @@ def _sweep(c):
 
 
 def cleanup():
-    """Animals not updated for GROUP_DAYS (the group forgot to delete them), with their photos, links to seekers,
-    showings and history (foreign keys); then seekers left with no animal for GROUP_DAYS (group_records.cleanup)."""
+    """Animals not updated for GROUP_DAYS (the group forgot to delete them; posts from elsewhere: POST_DAYS), with
+    their photos, links to seekers, showings and history (foreign keys); then seekers left with no animal for
+    GROUP_DAYS (group_records.cleanup)."""
+    t = time.time()
     with db.tx() as c:
-        old = [r["id"] for r in c.execute("SELECT id FROM group_animals WHERE updated_at < ?",
-                                          (time.time() - config.GROUP_DAYS * 86400,))]
+        old = [r["id"] for r in c.execute(
+            "SELECT id FROM group_animals WHERE updated_at < CASE WHEN post=1 THEN ? ELSE ? END",
+            (t - config.POST_DAYS * 86400, t - config.GROUP_DAYS * 86400))]
         for aid in old:
             c.execute("DELETE FROM group_animals WHERE id=?", (aid,))
             _drop_photos(aid)
@@ -305,7 +325,45 @@ def _fields(fields: dict) -> dict:
             if not ok:
                 raise ApiError(400, "bad_link")
         out["link"] = v or None
+    if "sex" in fields:
+        out["sex"] = _sex(fields["sex"])
     return out
+
+
+def _sex(v):
+    """male | female | None (unknown; also empty or null)."""
+    if v in (None, ""):
+        return None
+    v = _choice(v, SEXES, "bad_sex")
+    return None if v == "unknown" else v
+
+
+def _post_flag(fields: dict) -> bool | None:
+    """"post" of a PUT, JSON or multipart: True, False, or None when it was not sent (or is empty)."""
+    v = fields.get("post")
+    v = v.strip().lower() if isinstance(v, str) else v
+    if v is None or v == "":
+        return None
+    if v is True or v in ("true", "1"):
+        return True
+    if v is False or v in ("false", "0"):
+        return False
+    raise ApiError(400, "bad_post")
+
+
+def _is_post(old, flag: bool | None, extra: dict, owner: dict) -> bool:
+    """Whether the animal being PUT is a post from elsewhere, and the rules for one: it has a link, and no text or
+    contacts of the post. Fixed when the id is first saved: left out later it stays, so that a repeated PUT cannot
+    start to keep the photo of a post; to change it, DELETE the id first."""
+    post = bool(old["post"]) if old else bool(flag)
+    if flag is not None and flag != post:
+        raise ApiError(400, "post_fixed")
+    if post:
+        if extra.get("description") or owner:
+            raise ApiError(400, "text_for_post")
+        if not extra.get("link", old["link"] if old else None):
+            raise ApiError(400, "link_required")
+    return post
 
 
 async def _body(request: Request) -> tuple[dict, list[bytes]]:
@@ -373,7 +431,8 @@ def _extra(a) -> dict:
     base = f"{config.BASE_URL}/api/v1/animals/{quote(a['ext_id'], safe='')}/photos/"
     return {"photo_urls": [f"{base}{i}" for i in range(1, (a["stored"] or 0) + 1)],
             "description": a["description"] or "", "area": a["area"] or "", "link": a["link"] or "",
-            "status": records.animal_status(a), "place": a["place"] or "", "keeper": a["keeper"] or ""}
+            "status": records.animal_status(a), "place": a["place"] or "", "keeper": a["keeper"] or "",
+            "sex": a["sex"] or "unknown", "post": bool(a["post"])}
 
 
 def _times(d: dict) -> dict:
@@ -431,14 +490,23 @@ async def put_animal(ext_id: str, request: Request):
     owner = records.owner_fields(fields)
     if owner and kind != "lost":
         raise ApiError(400, "owner_for_found")
+    flag = _post_flag(fields)
+    with db.tx() as c:  # before the photos are worked on; checked again below, with the row that is then there
+        _is_post(c.execute("SELECT post, link FROM group_animals WHERE grp=? AND ext_id=?", (grp, ext_id)).fetchone(),
+                 flag, extra, owner)
     vecs, detected, jpegs = await _heavy(_embed, raws, species)
     t = time.time()
     with db.tx() as c:  # files written under the database lock: two PUTs of one animal cannot mix their photos
         old = c.execute("SELECT * FROM group_animals WHERE grp=? AND ext_id=?", (grp, ext_id)).fetchone()
-        keep = {k: old[k] if old else None for k in ("description", "area", "link")}
+        post = _is_post(old, flag, extra, owner)
+        if post:
+            jpegs = []  # only the link and the embeddings of a post are kept
+            if extra.get("link"):
+                extra["link"] = posts.clean_url(extra["link"]) or extra["link"]  # igsh names the one who shared it
+        keep = {k: old[k] if old else None for k in ("description", "area", "link", "sex")}
         keep.update(extra)  # a field the PUT left out stays as it was
         row = {"kind": kind, "species": species, "photos": len(vecs), "detected": int(any(detected)),
-               "updated_at": t, "stored": len(jpegs), **keep}
+               "updated_at": t, "stored": len(jpegs), "post": int(post), **keep}
         if old:  # updated in place: the row id keeps the animal's seekers, showings and history
             aid = old["id"]
             c.execute(f"UPDATE group_animals SET {', '.join(f'{k}=?' for k in row)} WHERE id=?",  # nosec B608
@@ -447,7 +515,10 @@ async def put_animal(ext_id: str, request: Request):
             for k in ("kind", "species", "description", "area", "link"):
                 if (old[k] or None) != (row[k] or None):
                     records.animal_event(c, grp, aid, k, old[k], row[k])
-            records.animal_event(c, grp, aid, "photos", old["stored"] or None, len(jpegs))
+            if old["sex"] != row["sex"]:
+                records.animal_event(c, grp, aid, "sex", old["sex"] or "unknown", row["sex"] or "unknown")
+            if not post:
+                records.animal_event(c, grp, aid, "photos", old["stored"] or None, len(jpegs))
             cur_status = old["status"] if old["status"] in records.STATUSES[kind] else None
         else:
             aid = c.execute(
@@ -464,7 +535,10 @@ async def put_animal(ext_id: str, request: Request):
         a = c.execute("SELECT * FROM group_animals WHERE id=?", (aid,)).fetchone()
         records.api_owner(c, grp, a, owner)
         try:
-            _write_photos(aid, jpegs)
+            if post:
+                _drop_photos(aid)  # none of its own; a row id can be reused by SQLite
+            else:
+                _write_photos(aid, jpegs)
         except OSError:
             _drop_photos(aid)
             raise
@@ -543,7 +617,7 @@ def similar_to(grp: str, a, among: str = "other", k: int = 10) -> list[dict]:
     hits = _search(grp, np.stack(vecs) if vecs else np.zeros((0, 1), np.float32), want, a["species"],
                    exclude=a["id"], k=k)
     with db.tx() as c:
-        return _results(c, grp, hits, a["species"])
+        return _results(c, grp, hits, a["species"], other_kind=among == "other", sex=a["sex"])
 
 
 @router.post("/search")
@@ -554,7 +628,8 @@ async def search(request: Request):
     fields, raws = await _body(request)
     species = _choice(fields.get("species"), SPECIES, "bad_species")
     among = _choice(fields.get("among"), KINDS, "bad_among")
+    sex = _sex(fields.get("sex"))
     vecs, detected, _ = await _heavy(_embed, raws, species)  # the photos are not kept
     hits = _search(grp, vecs, among, species, k=k)
     with db.tx() as c:
-        return {"animal_on_photo": bool(any(detected)), "results": _results(c, grp, hits, species)}
+        return {"animal_on_photo": bool(any(detected)), "results": _results(c, grp, hits, species, sex=sex)}

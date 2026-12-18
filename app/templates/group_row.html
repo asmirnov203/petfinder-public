@@ -4,7 +4,7 @@
 <li><a class="grow" href="{{ it.url }}">
   {% if it.thumb %}<img src="{{ it.thumb }}" alt="" loading="lazy">{% else %}<span class="gnophoto">{{ t('grp_no_photo') }}</span>{% endif %}
   <span class="gtext">
-    <span><b>#{{ it.id }}</b>{% if kind %} <span class="tag {{ kind }}">{{ t('kind_' ~ kind) }}</span>{% endif %} <span class="tag">{{ t('sp_' ~ it.species) }}</span>{% if it.st %} <span class="tag gst">{{ t(it.st) }}</span>{% endif %}</span>
+    <span><b>#{{ it.id }}</b>{% if kind %} <span class="tag {{ kind }}">{{ t('kind_' ~ kind) }}</span>{% endif %} <span class="tag">{{ t('sp_' ~ it.species) }}</span>{% if it.sex in ('male', 'female') %} <span class="tag">{{ t('grp_sex_' ~ it.sex) }}</span>{% endif %}{% if it.st %} <span class="tag gst">{{ t(it.st) }}</span>{% endif %}</span>
     {% if it.area %}<span class="meta">📍 {{ it.area }}</span>{% endif %}
     {% if note %}<span class="meta">{{ note }}</span>{% endif %}
   </span>
